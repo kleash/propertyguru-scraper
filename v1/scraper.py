@@ -28,7 +28,7 @@ def fetch_with_retry(session, url: str, page_num: int) -> str:
     last_err = None
     for attempt in range(1, config.MAX_RETRIES + 1):
         try:
-            response = session.fetch(url, network_idle=True, google_search=False)
+            response = session.fetch(url, google_search=False)
             raw = response.body if hasattr(response, "body") else response.html_content
             html = raw.decode("utf-8") if isinstance(raw, bytes) else raw
             if "__NEXT_DATA__" not in html:

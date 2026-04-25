@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+*.egg-info/
+
+# Node
+node_modules/
+
+# Scraped data (large, ephemeral)
+*.jsonl
+*.xlsx
+
+# Spider checkpoints
+crawl_data*/
+
+# Debug artifacts
+debug_screenshots/
+logs/
+output/
+
+# Claude/editor
+.claude/
+
+# V2 working directory (files promoted to root)
+v2/

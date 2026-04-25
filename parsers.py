@@ -108,7 +108,7 @@ def parse_page(html: str, page_num: int) -> tuple[int, list[dict]]:
     count = pd["resultCount"]
     rows  = [
         extract_listing(v["listingData"], page_num)
-        for v in pd["data"]["listingsData"].values()
+        for v in pd["data"]["listingsData"]
         if v.get("listingData")
     ]
     return count, rows

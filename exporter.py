@@ -17,7 +17,7 @@ COL_WIDTHS = {
 }
 
 
-def export(rows: list[dict], filename: str):
+def export(rows: list[dict], filename: str, filter_summary: str = ""):
     wb = Workbook()
     ws = wb.active
     ws.title = "Listings"
@@ -53,9 +53,9 @@ def export(rows: list[dict], filename: str):
         ("Total Listings Scraped", len(rows)),
         ("Scrape Date", time.strftime("%Y-%m-%d %H:%M:%S")),
         ("Source", "PropertyGuru.com.sg"),
-        ("Filters", "Condo | Buy | ≤S$2M | 3/4/5+ Bed | Built ≥2010 | All SG Areas"),
-        ("Expected Total", 1501),
     ]
+    if filter_summary:
+        info.append(("Filters", filter_summary))
     for r, (k, v) in enumerate(info, start=1):
         s[f"A{r}"] = k
         s[f"B{r}"] = v

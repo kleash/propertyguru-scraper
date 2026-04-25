@@ -1,38 +1,151 @@
-"""Configuration constants for PropertyGuru scraper."""
-import os
+"""Configuration constants for PropertyGuru scraper.
+
+All search filters are at the top of this file. Edit them, then re-run.
+"""
 
 BASE_URL = "https://www.propertyguru.com.sg/property-for-sale"
 
-FIXED_QUERY = (
-    "listingType=sale"
-    "&propertyTypeGroup=N"
-    "&propertyTypeCode=CONDO"
-    "&isCommercial=false"
-    "&maxPrice=2000000"
-    "&bedrooms=3&bedrooms=4&bedrooms=5"
-    "&minTopYear=2010"
-    "&zoneIds=40001&zoneIds=40003&zoneIds=40004&zoneIds=40005&zoneIds=40006"
-    "&zoneIds=40009&zoneIds=40010&zoneIds=40011&zoneIds=40012&zoneIds=40013"
-    "&zoneIds=40014&zoneIds=40016&zoneIds=40017&zoneIds=40019&zoneIds=40020"
-    "&zoneIds=40021&zoneIds=40022&zoneIds=40025&zoneIds=40029&zoneIds=40033"
-    "&zoneIds=40034&zoneIds=40035&zoneIds=40036&zoneIds=40039&zoneIds=40040"
-    "&zoneIds=40043&zoneIds=40044&zoneIds=40045&zoneIds=40046&zoneIds=40047"
-    "&zoneIds=40048&zoneIds=40049&zoneIds=40051&zoneIds=40052&zoneIds=40053"
-    "&zoneIds=40055"
-    "&subZoneIds=41007&subZoneIds=41015&subZoneIds=41031&subZoneIds=41072"
-    "&subZoneIds=41162&subZoneIds=41188&subZoneIds=41196"
-)
+# Predefined property-type code groups for convenience
+HDB_CODES: list[str] = [
+    "1R",
+    "2A", "2I", "2RF", "2S",
+    "3A", "3Am", "3I", "3Im", "3NG", "3NGm", "3PA", "3S", "3STD",
+    "4A", "4I", "4NG", "4PA", "4S", "4STD",
+    "5A", "5I", "5PA", "5S",
+    "6J", "EA", "EM", "MG", "TE",
+]
+
+_ZONE_IDS = [
+    40001, 40003, 40004, 40005, 40006, 40009, 40010, 40011, 40012, 40013,
+    40014, 40016, 40017, 40019, 40020, 40021, 40022, 40025, 40029, 40033,
+    40034, 40035, 40036, 40039, 40040, 40043, 40044, 40045, 40046, 40047,
+    40048, 40049, 40051, 40052, 40053, 40055,
+]
+_SUB_ZONE_IDS = [41007, 41015, 41031, 41072, 41162, 41188, 41196]
 
 LISTINGS_PER_PAGE = 25
-EXPECTED_TOTAL    = 1501
-DELAY_SECONDS     = 2.5
+DELAY_SECONDS     = 5
 MAX_RETRIES       = 3
 RETRY_BACKOFF     = 5
 
-OUTPUT_DIR  = "output"
-OUTPUT_FILE = os.path.join(OUTPUT_DIR, "propertyguru_condos.xlsx")
-LOG_FILE    = "logs/scraper.log"
+# ── Search Filters ────────────────────────────────────────────────────────────
+#
+# Listing type: "sale" | "rent"
+LISTING_TYPE: str = "sale"
+
+# Property type group: "N" (non-landed) | "L" (landed)
+PROPERTY_TYPE_GROUP: str = "N"
+
+# Property type codes (list, can combine multiple):
+#   Non-landed: CONDO, APT, EXECONDOMINIUM, WALK-UP, CLUSTER
+#   Landed    : TERR, SEMI, BUNG, DETAC, CORNER, GOOD
+PROPERTY_TYPE_CODES: list[str] = ["CONDO"]
+
+# Price range in SGD (None = no bound)
+MIN_PRICE: int | None = None
+MAX_PRICE: int | None = 2_000_000
+
+# Bedrooms (list of counts, or None = any)
+BEDROOMS: list[int] | None = [3, 4, 5]
+
+# Bathrooms (list of counts, or None = any)
+BATHROOMS: list[int] | None = None
+
+# Floor area in sqft (None = no bound)
+MIN_FLOOR_SIZE: int | None = None
+MAX_FLOOR_SIZE: int | None = None
+
+# TOP / build year range (None = no bound)
+MIN_BUILD_YEAR: int | None = 2010
+MAX_BUILD_YEAR: int | None = None
+
+# Tenure codes (list, or None = any): "FH", "L99", "L999"
+TENURE: list[str] | None = None
+
+# ─────────────────────────────────────────────────────────────────────────────
 
 
-def build_url(page: int) -> str:
-    return f"{BASE_URL}?page={page}&{FIXED_QUERY}"
+def build_query(
+    listing_type: str = LISTING_TYPE,
+    property_type_group: str = PROPERTY_TYPE_GROUP,
+    property_type_codes: list[str] = PROPERTY_TYPE_CODES,
+    min_price: int | None = MIN_PRICE,
+    max_price: int | None = MAX_PRICE,
+    bedrooms: list[int] | None = BEDROOMS,
+    bathrooms: list[int] | None = BATHROOMS,
+    min_floor_size: int | None = MIN_FLOOR_SIZE,
+    max_floor_size: int | None = MAX_FLOOR_SIZE,
+    min_build_year: int | None = MIN_BUILD_YEAR,
+    max_build_year: int | None = MAX_BUILD_YEAR,
+    tenure: list[str] | None = TENURE,
+) -> str:
+    parts = [
+        f"listingType={listing_type}",
+        f"propertyTypeGroup={property_type_group}",
+        "isCommercial=false",
+    ]
+
+    for code in property_type_codes:
+        parts.append(f"propertyTypeCode={code}")
+
+    if min_price is not None:
+        parts.append(f"minPrice={min_price}")
+    if max_price is not None:
+        parts.append(f"maxPrice={max_price}")
+
+    if bedrooms:
+        for b in bedrooms:
+            parts.append(f"bedrooms={b}")
+
+    if bathrooms:
+        for b in bathrooms:
+            parts.append(f"bathrooms={b}")
+
+    if min_floor_size is not None:
+        parts.append(f"minFloorSize={min_floor_size}")
+    if max_floor_size is not None:
+        parts.append(f"maxFloorSize={max_floor_size}")
+
+    if min_build_year is not None:
+        parts.append(f"minTopYear={min_build_year}")
+    if max_build_year is not None:
+        parts.append(f"maxTopYear={max_build_year}")
+
+    if tenure:
+        for t in tenure:
+            parts.append(f"tenure={t}")
+
+    for z in _ZONE_IDS:
+        parts.append(f"zoneIds={z}")
+    for s in _SUB_ZONE_IDS:
+        parts.append(f"subZoneIds={s}")
+
+    return "&".join(parts)
+
+
+def build_url(page: int, **filter_overrides) -> str:
+    return f"{BASE_URL}?page={page}&{build_query(**filter_overrides)}"
+
+
+def run_tag(**filter_overrides) -> str:
+    """Filename-safe tag identifying the active filter combination."""
+    pt   = "_".join(filter_overrides.get("property_type_codes", PROPERTY_TYPE_CODES))
+    lo   = filter_overrides.get("min_price", MIN_PRICE)
+    hi   = filter_overrides.get("max_price", MAX_PRICE)
+    bed  = filter_overrides.get("bedrooms",  BEDROOMS)
+    bath = filter_overrides.get("bathrooms", BATHROOMS)
+    yr_lo= filter_overrides.get("min_build_year", MIN_BUILD_YEAR)
+    yr_hi= filter_overrides.get("max_build_year", MAX_BUILD_YEAR)
+    tn   = filter_overrides.get("tenure", TENURE)
+
+    parts = [pt]
+    parts.append(f"price{lo or 0}-{hi or 'any'}")
+    if bed:
+        parts.append(f"bed{'_'.join(map(str, bed))}")
+    if bath:
+        parts.append(f"bath{'_'.join(map(str, bath))}")
+    if yr_lo or yr_hi:
+        parts.append(f"yr{yr_lo or 'any'}-{yr_hi or 'any'}")
+    if tn:
+        parts.append(f"tenure{'_'.join(tn)}")
+    return "_".join(parts)
