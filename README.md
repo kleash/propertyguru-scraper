@@ -1,43 +1,60 @@
 # PropertyGuru Singapore Scraper
 
-Scrapes property listings from [PropertyGuru Singapore](https://www.propertyguru.com.sg) and exports them to a formatted Excel file. Supports all search filters available on the site — property type, price, bedrooms, bathrooms, floor size, build year, and tenure.
+[![CI](https://github.com/kleash/propertyguru-scraper/actions/workflows/ci.yml/badge.svg)](https://github.com/kleash/propertyguru-scraper/actions/workflows/ci.yml)
+[![Python](https://img.shields.io/badge/python-3.11%20|%203.12%20|%203.13-blue)](https://www.python.org)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
-Built on [Scrapling](https://github.com/scrapling/scrapling) with a stealth browser that bypasses Cloudflare, automatic pause/resume, and per-listing crash-safe writes so no data is lost if a run is interrupted.
+Scrape **any** PropertyGuru Singapore property listing into a formatted Excel file. One command, all results.
+
+- **Cloudflare bypass** — stealth browser solves Turnstile challenges automatically
+- **All search filters** — property type, price, bedrooms, bathrooms, floor size, build year, tenure
+- **HDB + Condo** — full support for all HDB room types and non-landed property codes
+- **Crash-safe** — every listing is written to disk immediately; Ctrl+C and resume any time
+- **Ready-made presets** — one flag to switch between search profiles
 
 ---
 
-## Contents
+## What you get
 
-- [Quick Start](#quick-start)
-- [Installation](#installation)
-- [Running the Scraper](#running-the-scraper)
-- [Preset Config Files](#preset-config-files)
-- [Configuring Filters](#configuring-filters)
-- [All CLI Options](#all-cli-options)
-- [Output Files](#output-files)
-- [Pausing and Resuming](#pausing-and-resuming)
-- [Merging Multiple Runs](#merging-multiple-runs)
-- [Troubleshooting](#troubleshooting)
-- [V1 Reference](#v1-reference)
+Each run produces a formatted Excel report:
+
+| Column | Example |
+|---|---|
+| listing_id | 12345678 |
+| title | Spacious 3BR near Bishan MRT |
+| full_address | 123 Bishan Street 12 |
+| district_name | Bishan |
+| tenure | 99-year Leasehold |
+| bedrooms / bathrooms | 3 / 2 |
+| floor_area_sqft | 1,076 |
+| price_sgd | 1,350,000 |
+| price_psf | 1,254.64 |
+| build_year | 2015 |
+| nearest_mrt | Bishan MRT (0.3 km) |
+| listing_url | https://www.propertyguru.com.sg/... |
 
 ---
 
 ## Quick Start
 
 ```bash
-# 1. Install
+# 1. Clone and install
+git clone https://github.com/kleash/propertyguru-scraper.git
+cd propertyguru-scraper
 python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 playwright install chromium
 
-# 2. Run with a preset (pick one)
+# 2. Run a preset
 python run.py --config configs/condo_original.py   # condos ≤ S$2.2M, 3-5 bed, built 2010+
 python run.py --config configs/hdb.py              # all HDB flat types
 python run.py --config configs/condo.py            # all condos, no filters
 
-# 3. Output lands in the project directory
+# 3. Open your Excel report
 #    propertyguru_<filter-tag>.xlsx
 ```
+
+> **Windows:** replace `source .venv/bin/activate` with `.venv\Scripts\activate`
 
 ---
 
@@ -46,98 +63,29 @@ python run.py --config configs/condo.py            # all condos, no filters
 **Requirements:** Python 3.11+
 
 ```bash
-# Clone and enter the repo
-git clone <repo-url>
-cd propertyguru-scrapper
+git clone https://github.com/kleash/propertyguru-scraper.git
+cd propertyguru-scraper
 
-# Create a virtual environment
 python -m venv .venv
-source .venv/bin/activate        # Windows: .venv\Scripts\activate
+source .venv/bin/activate
 
-# Install Python packages
 pip install -r requirements.txt
-
-# Install the Chromium browser used for stealth fetching
 playwright install chromium
-```
-
----
-
-## Running the Scraper
-
-```bash
-# Use defaults from config.py
-python run.py
-
-# Use a preset config file (see configs/ directory)
-python run.py --config configs/condo_original.py
-
-# Override any filter on the command line after loading a preset
-python run.py --config configs/hdb.py --max-price 600000
-
-# Mix and match presets + overrides
-python run.py --config configs/condo.py --bedrooms 3 4 --max-price 1500000 --tenure FH L999
 ```
 
 ---
 
 ## Preset Config Files
 
-Three ready-made presets are in the `configs/` directory:
+Three ready-made search profiles are in `configs/`:
 
-| File | Property Type | Filters |
-|---|---|---|
-| `configs/condo_original.py` | Condo | ≤ S$2.2M · 3/4/5-bed · built 2010+ |
-| `configs/condo.py` | Condo | No filters (full dataset) |
-| `configs/hdb.py` | HDB (all room types) | No filters (full dataset) |
+| File | Searches for |
+|---|---|
+| `configs/condo_original.py` | Condos · ≤ S$2.2M · 3/4/5-bed · built 2010 or later |
+| `configs/condo.py` | All condos · no filters |
+| `configs/hdb.py` | All HDB flat types · no filters |
 
-You can create your own preset by copying one of these files and editing the values. Then pass it with `--config your_preset.py`.
-
----
-
-## Configuring Filters
-
-### Option A — Edit `config.py` directly
-
-`config.py` holds the default values used when no `--config` or CLI flag is given.
-
-```python
-# config.py
-
-# Property type: "N" = non-landed (condo/apt), "L" = landed, "H" = HDB
-PROPERTY_TYPE_GROUP: str = "N"
-
-# Property type codes (can combine multiple)
-#   Non-landed: CONDO  APT  EXECONDOMINIUM  WALK-UP  CLUSTER
-#   Landed    : TERR  SEMI  BUNG  DETAC  CORNER  GOOD
-PROPERTY_TYPE_CODES: list[str] = ["CONDO"]
-
-# Price range in SGD — set to None to remove the bound
-MIN_PRICE: int | None = None
-MAX_PRICE: int | None = 2_000_000
-
-# Bedroom counts to include — None means any number
-BEDROOMS: list[int] | None = [3, 4, 5]
-
-# Bathroom counts to include — None means any number
-BATHROOMS: list[int] | None = None
-
-# Floor area in sqft — None means no bound
-MIN_FLOOR_SIZE: int | None = None
-MAX_FLOOR_SIZE: int | None = None
-
-# TOP (completion) year range — None means no bound
-MIN_BUILD_YEAR: int | None = 2010
-MAX_BUILD_YEAR: int | None = None
-
-# Tenure codes — None means any tenure
-# Options: "FH" (freehold), "L99" (99-year), "L999" (999-year)
-TENURE: list[str] | None = None
-```
-
-### Option B — Create a preset file
-
-Copy any file from `configs/` and edit it:
+Copy any preset to create your own search profile:
 
 ```bash
 cp configs/condo.py configs/my_search.py
@@ -145,26 +93,67 @@ cp configs/condo.py configs/my_search.py
 python run.py --config configs/my_search.py
 ```
 
-### Option C — Pass overrides on the command line
+---
+
+## Configuring Filters
+
+### Option A — Edit `config.py`
+
+`config.py` holds the default values used when no `--config` flag is supplied.
+
+```python
+# Property type group
+# "N" = non-landed (condo/apt)  |  "L" = landed  |  "H" = HDB
+PROPERTY_TYPE_GROUP: str = "N"
+
+# Type codes — combine multiple
+# Non-landed : CONDO  APT  EXECONDOMINIUM  WALK-UP  CLUSTER
+# Landed     : TERR   SEMI  BUNG  DETAC  CORNER  GOOD
+# HDB        : 3A 3I 4A 4I 5A 5I EA EM … (full list in config.py)
+PROPERTY_TYPE_CODES: list[str] = ["CONDO"]
+
+# Price in SGD — None removes the bound
+MIN_PRICE: int | None = None
+MAX_PRICE: int | None = 2_000_000
+
+# Bedroom and bathroom counts — None means any
+BEDROOMS: list[int] | None = [3, 4, 5]
+BATHROOMS: list[int] | None = None
+
+# Floor area in sqft — None means no bound
+MIN_FLOOR_SIZE: int | None = None
+MAX_FLOOR_SIZE: int | None = None
+
+# TOP (completion) year — None means no bound
+MIN_BUILD_YEAR: int | None = 2010
+MAX_BUILD_YEAR: int | None = None
+
+# Tenure — None means any; options: "FH"  "L99"  "L999"
+TENURE: list[str] | None = None
+```
+
+### Option B — Pass filters on the command line
 
 ```bash
-# Freehold condos, 3-bed, 2015 or newer, under S$1.8M
+# Freehold condos, 3-bed, built 2015+, under S$1.8M
 python run.py \
-  --property-types CONDO \
   --tenure FH \
   --bedrooms 3 \
   --min-build-year 2015 \
   --max-price 1800000
 
-# HDB 4- and 5-room, S$400k–S$700k
+# HDB 4-room and 5-room, S$400k–S$700k
 python run.py \
   --config configs/hdb.py \
   --property-types 4A 4I 4NG 4PA 4S 4STD 5A 5I 5PA 5S \
   --min-price 400000 \
   --max-price 700000
 
-# Any price (remove the upper bound by passing an empty string)
+# Remove the upper price limit entirely
 python run.py --max-price ""
+
+# Load a preset, then override one value
+python run.py --config configs/hdb.py --max-price 600000
 ```
 
 ---
@@ -172,102 +161,60 @@ python run.py --max-price ""
 ## All CLI Options
 
 ```
---config FILE           Load a preset config file first, then apply any
-                        additional flags below as overrides.
+--config FILE           Load a preset config file (e.g. configs/hdb.py).
+                        Any flag below will override the preset.
 
 --listing-type          sale | rent                          (default: sale)
---property-group        N=non-landed  L=landed  H=HDB        (default: N)
---property-types CODE…  One or more type codes, e.g.:
-                          CONDO APT EXECONDOMINIUM            (non-landed)
-                          TERR SEMI BUNG                      (landed)
-                          4A 4I 4NG 5A 5I 5PA                 (HDB room types)
+--property-group        N | L | H                            (default: N)
+--property-types CODE…  One or more type codes               (default: CONDO)
 
---min-price SGD         Minimum listing price. "" = no lower bound
---max-price SGD         Maximum listing price. "" = no upper bound
+--min-price SGD         Lower price bound. "" = no bound
+--max-price SGD         Upper price bound. "" = no bound
 
---bedrooms N…           Include listings with these bedroom counts, e.g. 3 4 5
---bathrooms N…          Include listings with these bathroom counts, e.g. 2 3
+--bedrooms N…           e.g. --bedrooms 3 4 5
+--bathrooms N…          e.g. --bathrooms 2 3
 
---min-floor-size SQFT   Minimum floor area in square feet
---max-floor-size SQFT   Maximum floor area in square feet
+--min-floor-size SQFT   Minimum floor area
+--max-floor-size SQFT   Maximum floor area
 
---min-build-year YEAR   Earliest TOP / completion year (e.g. 2010)
---max-build-year YEAR   Latest TOP / completion year   (e.g. 2022)
+--min-build-year YEAR   Earliest TOP / completion year
+--max-build-year YEAR   Latest TOP / completion year
 
---tenure CODE…          FH (freehold)  L99 (99-year)  L999 (999-year)
-                        Omit to include all tenures.
+--tenure CODE…          FH  L99  L999  (omit = any tenure)
 ```
-
----
-
-## Output Files
-
-Each run creates files named with a filter tag so parallel runs never overwrite each other:
-
-```
-propertyguru_CONDO_price0-2000000_bed3_4_5_yr2010-any.xlsx   ← formatted Excel report
-listings_CONDO_price0-2000000_bed3_4_5_yr2010-any.jsonl      ← raw data (one JSON per line)
-crawl_data_CONDO_price0-2000000_bed3_4_5_yr2010-any/         ← pause/resume checkpoint
-```
-
-### Excel columns
-
-| Column | Description |
-|---|---|
-| listing_id | Unique PropertyGuru listing ID |
-| title | Listing headline |
-| full_address | Street address |
-| district_code / district_name | Singapore district |
-| region | North / Central / East / West / North-East |
-| unit_type | Apartment type label |
-| build_year | TOP / completion year |
-| tenure | Freehold / 99-year Leasehold / 999-year Leasehold |
-| bedrooms / bathrooms | Room counts |
-| floor_area_sqft | Floor area |
-| price_sgd | Asking price |
-| price_psf | Price per square foot |
-| nearest_mrt | Closest MRT station |
-| agent_name / agency_name | Listing agent |
-| listing_url | Direct link to the listing on PropertyGuru |
-| page_scraped | Result page the listing appeared on |
 
 ---
 
 ## Pausing and Resuming
 
-Press **Ctrl+C** at any time. The spider saves every listing immediately to the `.jsonl` file and writes its page queue to the `crawl_data_*/` checkpoint directory.
+Press **Ctrl+C** at any time. Every listing is already saved to disk.
 
-Re-run the **exact same command** to continue from where you stopped:
+Re-run the **exact same command** to pick up where you left off:
 
 ```bash
-# Interrupted at page 40 of 61
-python run.py --config configs/condo_original.py
-
-# Re-run the same command — resumes from page 40
-python run.py --config configs/condo_original.py
+python run.py --config configs/condo_original.py   # interrupted at page 35
+python run.py --config configs/condo_original.py   # resumes from page 35
 ```
-
-Already-seen listing IDs are tracked in the `.jsonl` file, so duplicates are skipped automatically.
 
 ---
 
 ## Merging Multiple Runs
 
-Scrape in price bands (to avoid Cloudflare timeouts on large result sets), then merge:
+For large result sets, scrape in price bands to avoid long Cloudflare sessions:
 
 ```bash
 python run.py --config configs/condo_original.py --max-price 2000000
-python run.py --config configs/condo_original.py --min-price 2000001 --max-price 2200000
+python run.py --config configs/condo_original.py --min-price 2000001 --max-price 2500000
 ```
 
-Then combine into one report:
+Then merge into one report:
 
 ```python
 import json, exporter
 
 files = [
     "listings_CONDO_price0-2000000_bed3_4_5_yr2010-any.jsonl",
-    "listings_CONDO_price2000001-2200000_bed3_4_5_yr2010-any.jsonl",
+    "listings_CONDO_price2000001-2500000_bed3_4_5_yr2010-any.jsonl",
 ]
 
 rows, seen = [], set()
@@ -279,8 +226,20 @@ for path in files:
                 rows.append(item)
                 seen.add(item["listing_id"])
 
-exporter.export(rows, "propertyguru_merged.xlsx")
-print(f"Merged {len(rows)} unique listings")
+exporter.export(rows, "merged.xlsx")
+print(f"{len(rows)} unique listings")
+```
+
+---
+
+## Output Files
+
+Each run creates files tagged with the active filter combination:
+
+```
+propertyguru_CONDO_price0-2000000_bed3_4_5_yr2010-any.xlsx    ← formatted Excel
+listings_CONDO_price0-2000000_bed3_4_5_yr2010-any.jsonl       ← raw data (crash-safe log)
+crawl_data_CONDO_price0-2000000_bed3_4_5_yr2010-any/          ← resume checkpoint
 ```
 
 ---
@@ -288,33 +247,82 @@ print(f"Merged {len(rows)} unique listings")
 ## Troubleshooting
 
 **"No Cloudflare challenge found" in logs**
-This is normal — it means the page loaded without a Turnstile widget. The scraper continues normally.
+Normal — means the page loaded without a Turnstile widget. The scraper continues normally.
 
-**Spider pauses mid-run (CF block)**
-The spider retries automatically with backoff (15s → 30s → 60s) before pausing. Re-run the same command to resume. If it keeps blocking, wait 5–10 minutes before retrying.
+**Spider pauses mid-run**
+The spider retries automatically (15s → 30s → 60s) before pausing. Re-run the same command. If it keeps blocking, wait 5–10 minutes first.
 
 **Stale checkpoint after changing filters**
-If you change filters and re-run, delete the old checkpoint directory first so the spider starts fresh:
-
+Delete the old checkpoint before re-running with different filters:
 ```bash
 rm -rf crawl_data_CONDO_price0-2000000_bed3_4_5_yr2010-any/
 ```
 
-**`playwright install chromium` fails**
-Make sure you are inside the virtual environment and that `pip install -r requirements.txt` completed without errors.
+**playwright install fails**
+Make sure you are inside the virtual environment when running `playwright install chromium`.
 
 ---
 
-## V1 Reference
+## Running Tests
 
-The original V1 scraper (a simple linear loop without pause/resume) lives in the `v1/` directory. It is kept for reference only. See `v1/README.md` for its usage.
+```bash
+# Offline tests — fast, no network needed
+pytest tests/test_pipeline.py -k "excel" -v
 
-Key differences between V1 and V2:
+# Full integration suite — live network, ~7 minutes
+pytest tests/ -v
+```
 
-| Feature | V1 (`v1/`) | V2 (root) |
-|---|---|---|
-| Architecture | Linear loop | Event-driven spider |
-| Data persistence | In-memory → xlsx at end | Append to `.jsonl` per listing |
-| Resume after crash | Not supported | Automatic via checkpoint |
-| Configurable filters | Hardcoded in `config.py` | Config file + full CLI |
-| Cloudflare handling | Basic retry | Stealth browser + backoff retry |
+---
+
+## Project Structure
+
+```
+├── run.py              CLI entry point
+├── spider.py           Async spider (Scrapling Spider class)
+├── config.py           All filter constants + URL builder
+├── parsers.py          Pure HTML/JSON parsing (no I/O)
+├── exporter.py         Excel generation
+├── configs/
+│   ├── condo_original.py   Condos ≤2.2M · 3-5 bed · 2010+
+│   ├── condo.py            All condos · no filters
+│   └── hdb.py              All HDB types · no filters
+├── tests/
+│   ├── conftest.py         Shared browser fixture
+│   ├── test_filters.py     47 live filter tests
+│   └── test_pipeline.py    End-to-end pipeline + offline Excel tests
+└── v1/                 Original V1 scraper (linear, kept for reference)
+```
+
+---
+
+## Tech Stack
+
+| Library | Purpose |
+|---|---|
+| [Scrapling](https://github.com/scrapling/scrapling) | Stealth browser with Cloudflare bypass |
+| [Playwright / Patchright](https://github.com/Kaliiiiiiiiii-Vinyzu/patchright) | Browser automation |
+| [openpyxl](https://openpyxl.readthedocs.io) | Excel generation |
+| [pytest](https://docs.pytest.org) | Test framework |
+
+---
+
+## Contributing
+
+Contributions are welcome! See [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+- **Bug?** Open an [issue](https://github.com/kleash/propertyguru-scraper/issues) with the log output and blocked page HTML
+- **Filter broken?** PropertyGuru updates their URL parameters occasionally — PRs are appreciated
+- **New feature?** Open an issue first to discuss before building
+
+---
+
+## Legal
+
+This tool is for personal research and market analysis only. Use responsibly and in accordance with [PropertyGuru's Terms of Service](https://www.propertyguru.com.sg/terms-and-conditions). The authors are not responsible for how this software is used.
+
+---
+
+## License
+
+[MIT](LICENSE) © 2026 kleash
