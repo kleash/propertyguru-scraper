@@ -10,6 +10,7 @@ node_modules/
 
 # Scraped data (large, ephemeral)
 *.jsonl
+*.jsonl.part
 *.xlsx
 
 # Spider checkpoints
@@ -22,6 +23,10 @@ output/
 
 # Claude/editor
 .claude/
+.DS_Store
+
+# Personal presets
+configs/rent_family.py
 
 # V2 working directory (files promoted to root)
 v2/

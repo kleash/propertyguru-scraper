@@ -3,7 +3,7 @@ import time
 from openpyxl import Workbook
 from openpyxl.styles import Font, PatternFill, Alignment
 from openpyxl.utils import get_column_letter
-from parsers import COLUMNS
+from parsers import COLUMNS as parsers_columns
 
 COL_WIDTHS = {
     "listing_id": 12, "title": 30, "full_address": 25, "district_code": 12,
@@ -17,7 +17,9 @@ COL_WIDTHS = {
 }
 
 
-def export(rows: list[dict], filename: str, filter_summary: str = ""):
+def export(rows: list[dict], filename: str, filter_summary: str = "", extra_columns: list[str] | None = None):
+    # commute / detail columns right after the title: they are what you sort by
+    COLUMNS = [*parsers_columns[:2], *(extra_columns or []), *parsers_columns[2:]]
     wb = Workbook()
     ws = wb.active
     ws.title = "Listings"

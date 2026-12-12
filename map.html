@@ -1,0 +1,432 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home map</title>
+<style>
+/* same palette as dashboard.html */
+:root {
+  color-scheme: light;
+  --page: #f5f5f3; --surface: #ffffff; --surface-2: #f0f0ee; --border: #e2e2df;
+  --text: #191919; --text-2: #666666; --accent: #257de0; --good: #0aac23;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111111; --surface: #191919; --surface-2: #242424; --border: #333333;
+    --text: #efefef; --text-2: #9c9c9c; --accent: #338ced;
+  }
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { height: 100%; }
+body { margin: 0; background: var(--page); color: var(--text); overflow: hidden;
+  font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+button, select, input { font: inherit; color: inherit; }
+
+#app { display: grid; grid-template-columns: 420px 1fr; height: 100dvh; }
+#side { display: flex; flex-direction: column; min-height: 0; border-right: 1px solid var(--border); }
+#mapwrap { position: relative; min-width: 0; }
+#map { position: absolute; inset: 0; background: var(--surface-2); }
+
+#bar { display: flex; gap: 8px; flex-wrap: wrap; padding: 12px 12px 0; align-items: center; }
+.chip { border: 1px solid var(--border); background: var(--surface); border-radius: 999px; padding: 0 12px; height: 36px;
+  cursor: pointer; white-space: nowrap; display: inline-flex; align-items: center; flex: none; }
+.chip.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+input.chip { width: 108px; cursor: text; }
+#count { padding: 10px 14px 8px; color: var(--text-2); font-size: 13px; }
+#list { flex: 1; overflow-y: auto; padding: 0 12px 12px; display: flex; flex-direction: column; gap: 10px; }
+
+.card { flex: none; display: grid; grid-template-columns: 128px 1fr; background: var(--surface); border: 1px solid var(--border);
+  border-radius: 14px; overflow: hidden; cursor: pointer; }
+.card.sel, .card.hot { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.ph { border: 0; padding: 0; background: var(--surface-2); position: relative; cursor: pointer; min-height: 136px; }
+.ph img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ph .n { position: absolute; right: 6px; bottom: 6px; background: rgba(0,0,0,.72); color: #fff; border-radius: 6px; padding: 1px 6px; font-size: 11px; }
+.tx { padding: 9px 12px 6px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.tx h3 { margin: 0; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tx h3 small { color: var(--good); font-size: 11px; font-weight: 700; }
+.price { font-weight: 700; font-size: 16px; }
+.muted { color: var(--text-2); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.acts { display: flex; gap: 14px; align-items: center; margin-top: auto; font-size: 13px; }
+.acts button { margin-left: auto; border: 0; background: none; font-size: 21px; line-height: 1; cursor: pointer; color: var(--text-2); min-width: 36px; min-height: 36px; }
+.acts button[aria-pressed="true"] { color: var(--accent); }
+.empty { color: var(--text-2); text-align: center; padding: 28px 12px; flex: 1; }
+
+/* pins sit on Google's map, which is light or dark with the system: white pills read on both */
+.pin { position: absolute; left: 0; top: 0; border: 0; background: none; padding: 5px; cursor: pointer; }
+.pin span { position: relative; display: flex; gap: 5px; align-items: center; background: #fff; color: #191919;
+  font: 700 13px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; padding: 7px 10px; border-radius: 999px;
+  border: 1px solid rgba(0,0,0,.14); box-shadow: 0 2px 6px rgba(0,0,0,.3); white-space: nowrap; transition: background .12s, color .12s, transform .12s; }
+.pin i { font-style: normal; font-size: 11px; font-weight: 600; background: #ebebeb; color: #444; border-radius: 999px; padding: 2px 6px; }
+.pin.seen span { color: #707070; }
+.pin.fav span::before { content: "★"; color: #257de0; }
+.pin.new span::after { content: ""; position: absolute; top: -3px; right: -3px; width: 10px; height: 10px; border-radius: 50%; background: #0aac23; border: 2px solid #fff; }
+.pin.sel span, .pin.hot span { background: #257de0; color: #fff; border-color: #257de0; transform: scale(1.08); }
+.pin.sel span::before, .pin.hot span::before { color: #fff; }
+.pin.dot span { width: 14px; height: 14px; padding: 0; font-size: 0; gap: 0; background: #191919; border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.pin.dot.seen span { background: #8a8a8a; }
+.pin.dot.fav span { background: #257de0; }
+.pin.dot i, .pin.dot span::before, .pin.dot span::after { display: none; }
+.office { position: absolute; left: 0; top: 0; background: #191919; color: #fff; font: 600 11px/1 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  padding: 5px 8px; border-radius: 6px; border: 1px solid #fff; white-space: nowrap; pointer-events: none; z-index: 1; }
+.me { position: absolute; left: 0; top: 0; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #1a73e8;
+  border: 3px solid #fff; box-shadow: 0 0 0 1px rgba(0,0,0,.15), 0 2px 6px rgba(0,0,0,.45); z-index: 2000; pointer-events: none; }
+
+#locate { position: absolute; right: 12px; top: 12px; width: 46px; height: 46px; border-radius: 50%; border: 1px solid var(--border);
+  background: var(--surface); box-shadow: 0 2px 8px rgba(0,0,0,.28); cursor: pointer; font-size: 22px; line-height: 1; z-index: 3; }
+#locate.on { color: var(--accent); border-color: var(--accent); }
+#locate.busy { animation: pulse 1s infinite alternate; }
+@keyframes pulse { to { opacity: .45; } }
+#toast { position: absolute; left: 50%; top: 70px; transform: translateX(-50%); max-width: min(92%, 440px); background: var(--text); color: var(--page);
+  padding: 10px 14px; border-radius: 12px; font-size: 13.5px; box-shadow: 0 4px 16px rgba(0,0,0,.3); z-index: 4; display: none; }
+#toast.show { display: block; }
+#problem { position: absolute; inset: 0; display: none; place-items: center; text-align: center; padding: 24px; color: var(--text-2); z-index: 2; background: var(--surface-2); }
+#problem.show { display: grid; }
+
+@media (max-width: 760px) {
+  /* phones: map on top, a swipeable row of cards under it; the filters float over the map */
+  #app { grid-template-columns: 1fr; grid-template-rows: 1fr auto; }
+  #mapwrap { grid-row: 1; }
+  #side { grid-row: 2; border: 0; border-top: 1px solid var(--border); min-width: 0; }
+  #bar { position: fixed; top: 0; left: 0; right: 0; z-index: 5; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    padding: max(10px, env(safe-area-inset-top)) 12px 8px; }
+  #bar::-webkit-scrollbar { display: none; }
+  .chip { box-shadow: 0 1px 5px rgba(0,0,0,.25); font-size: 16px; }  /* 16px: iOS zooms the page on smaller inputs */
+  #count { padding: 8px 14px 6px; }
+  #list { flex: none; flex-direction: row; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scrollbar-width: none;
+    padding: 0 12px max(10px, env(safe-area-inset-bottom)); }
+  #list::-webkit-scrollbar { display: none; }
+  .card { flex: 0 0 min(88%, 380px); scroll-snap-align: center; }
+  #locate { top: auto; bottom: 28px; }
+  #toast { top: 64px; }
+}
+</style>
+</head>
+<body>
+<div id="app">
+  <aside id="side">
+    <div id="bar">
+      <a class="chip" href="/" aria-label="Back to the dashboard">← List</a>
+      <input class="chip" id="f-price" type="number" inputmode="numeric" placeholder="max rent" aria-label="Maximum price in S$">
+      <select class="chip" id="f-beds" aria-label="Minimum bedrooms"><option value="">Any beds</option><option value="3">3+ beds</option><option value="4">4+ beds</option><option value="5">5+ beds</option></select>
+      <select class="chip" id="near" aria-label="Distance from me"><option value="0">Any distance</option><option value="500">Within 500 m</option><option value="1000">Within 1 km</option><option value="2000">Within 2 km</option><option value="5000">Within 5 km</option></select>
+      <button class="chip" data-toggle="favOnly">★ Shortlist</button>
+      <button class="chip" data-toggle="newOnly">New</button>
+      <button class="chip" id="by-commute" title="Label each pin with the total commute instead of the rent">Commute on pins</button>
+      <button class="chip" id="transit">MRT lines</button>
+      <button class="chip on" id="more" hidden></button>
+    </div>
+    <div id="count">Loading…</div>
+    <div id="list"></div>
+  </aside>
+  <div id="mapwrap">
+    <div id="map"></div>
+    <div id="problem"></div>
+    <button id="locate" aria-label="Show my location and the homes nearest to me" title="Show my location">◎</button>
+    <div id="toast" role="status"></div>
+  </div>
+</div>
+
+<script src="/shared.js"></script>
+<script>
+const KEY = "__MAPS_KEY__";  // filled in by dashboard.py
+const MAX_CARDS = 60;
+const mobile = () => matchMedia("(max-width: 760px)").matches;
+const keyOf = (r) => `${r.lat.toFixed(5)},${r.lon.toFixed(5)}`;  // listings in one building share a pin
+const money = (n) => (n >= 1e6 ? `$${+(n / 1e6).toFixed(2)}M` : `$${fmt(n)}`);
+let map, pins, ring, accuracy, transit, rows = [], groups = [], unplaced = 0;
+let sel = null, front = null, hot = null, shownIds = null;   // selected pin, pin whose homes lead the list, hovered pin
+let me = null, watchId = null, near = 0, byCommute = false, loadedAt = 0;
+const seen = new Set();
+
+/** Straight-line metres between two {lat, lon} points (haversine). */
+function metres(a, b) {
+  const rad = Math.PI / 180, dLat = (b.lat - a.lat) * rad, dLon = (b.lon - a.lon) * rad;
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(a.lat * rad) * Math.cos(b.lat * rad) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371008.8 * Math.asin(Math.sqrt(h));
+}
+
+function toast(text) {
+  const t = $("#toast");
+  t.textContent = text;
+  t.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => t.classList.remove("show"), 8000);
+}
+function problem(text) { $("#problem").textContent = text; $("#problem").classList.add("show"); $("#count").textContent = ""; }
+
+async function load() {
+  S.data = await api("/api/data");
+  S.marks = S.data.marks || {};
+  loadedAt = Date.now();
+  $("#f-price").placeholder = S.data.filters?.listing_type === "sale" ? "max price" : "max rent";
+}
+
+/** Re-apply the filters and redraw pins and cards. */
+function update() {
+  const all = filtered();
+  rows = all.filter((r) => r.lat != null && r.lon != null);
+  unplaced = all.length - rows.length;
+  if (near && me) rows = rows.filter((r) => metres(me, r) <= near);
+  const by = new Map();
+  rows.forEach((r, i) => {
+    const k = keyOf(r);
+    if (!by.has(k)) by.set(k, { key: k, lat: r.lat, lon: r.lon, rank: i, rows: [] });
+    by.get(k).rows.push(r);
+  });
+  groups = [...by.values()];
+  if (!by.has(sel)) sel = front = null;
+  ring.setMap(near && me ? map : null);
+  if (near && me) ring.setOptions({ center: { lat: me.lat, lng: me.lon }, radius: near });
+  pins.rebuild();
+  renderList(true);
+  $$("[data-toggle]").forEach((b) => b.classList.toggle("on", !!S.f[b.dataset.toggle]));
+  const extra = EXTRA.filter((k) => S.f[k]);
+  $("#more").hidden = !extra.length;
+  $("#more").textContent = `${extra.length} more filter${extra.length > 1 ? "s" : ""} from the list ✕`;
+}
+// filters only the dashboard can set: the map applies them too, and says so
+const EXTRA = ["q", "total", "max", "mrt", "sqft", "kind", "furn", "floor", "age", "condo", "showHidden", "showRooms"];
+function saveFilters() { localStorage.setItem("filters", JSON.stringify(S.f)); update(); }
+
+function pinLabel(g) {
+  if (byCommute) {
+    const t = Math.min(...g.rows.map((r) => r.commute_total_min ?? Infinity));
+    return isFinite(t) ? `${t} min` : "no route";
+  }
+  const prices = g.rows.map((r) => r.price_sgd).filter((p) => p != null);
+  return prices.length ? money(Math.min(...prices)) + (new Set(prices).size > 1 ? "+" : "") : "–";
+}
+
+function cardHtml(r) {
+  const k = keyOf(r), fav = S.marks[r.listing_id]?.mark === "fav";
+  const photos = r.photos?.length ? r.photos : r.thumbnail ? [r.thumbnail] : [];
+  const facts = [r.bedrooms != null && `${r.bedrooms} bed`, r.bathrooms != null && `${r.bathrooms} bath`, r.floor_area_sqft && `${fmt(r.floor_area_sqft)} sqft`, r.unit_type];
+  const where = [r.mrt_station && `🚇 ${r.mrt_station}${r.mrt_walk_min != null ? ` ${r.mrt_walk_min} min walk` : ""}`,
+    me && `📍 ${dist(Math.round(metres(me, r) / 10) * 10)} from you`,
+    r.geo_source && r.geo_source !== "listing" && "≈ position is approximate"];
+  const commute = Object.entries(r.commute || {}).map(([name, c]) => `${name} ${c.estimate ? "~" : ""}${c.min} min`).join(" · ");
+  return `<article class="card${k === sel ? " sel" : ""}" data-g="${k}" data-id="${r.listing_id}">
+    <button class="ph" data-photo aria-label="Next photo">${photos[0] ? `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(photos[0])}" alt="">` : ""}${photos.length > 1 ? `<span class="n">1 / ${photos.length}</span>` : ""}</button>
+    <div class="tx">
+      <h3>${esc(r.title)}${r.is_new ? " <small>NEW</small>" : ""}</h3>
+      <div class="price">${esc(r.price_pretty || "S$ " + fmt(r.price_sgd))}</div>
+      <div class="muted">${esc(facts.filter(Boolean).join(" · "))}</div>
+      <div class="muted">${esc(where.filter(Boolean).join(" · "))}</div>
+      ${commute ? `<div class="muted">🕘 ${esc(commute)}</div>` : ""}
+      <div class="acts">
+        <a href="${esc(r.listing_url)}" target="_blank" rel="noopener">Listing</a>
+        <a href="/#l-${r.listing_id}">Details</a>
+        <a href="https://www.google.com/maps/dir/?api=1&destination=${r.lat},${r.lon}&travelmode=transit" target="_blank" rel="noopener">Directions</a>
+        <button data-fav aria-pressed="${fav}" aria-label="${fav ? "Remove from shortlist" : "Add to shortlist"}">${fav ? "★" : "☆"}</button>
+      </div>
+    </div></article>`;
+}
+
+/** Cards for the homes inside the visible map: nearest first once we know where you are. */
+function renderList(force) {
+  const b = map.getBounds();
+  if (!b) return;  // the map's first "idle" calls again
+  let inView = rows.filter((r) => b.contains({ lat: r.lat, lng: r.lon }));
+  if (me) inView.sort((x, y) => metres(me, x) - metres(me, y));
+  if (front) inView = [...inView.filter((r) => keyOf(r) === front), ...inView.filter((r) => keyOf(r) !== front)];
+  const n = rows.length;
+  $("#count").textContent = !S.data.rows.length ? "Nothing scraped yet: run a scrape from the list page"
+    : !n ? `No homes match${near && me ? ` within ${dist(near)} of you` : " these filters"}`
+    : `${inView.length} of ${n} home${n === 1 ? "" : "s"} in view` + (near && me ? ` · within ${dist(near)} of you` : "")
+      + (me ? " · nearest first (straight line)" : "") + (inView.length > MAX_CARDS ? ` · first ${MAX_CARDS} listed, zoom in for the rest` : "")
+      + (unplaced ? ` · ${unplaced} without a map position` : "");
+  const shown = inView.slice(0, MAX_CARDS), ids = shown.map((r) => r.listing_id).join();
+  if (!force && ids === shownIds) return;  // same homes: keep photo positions and scroll
+  shownIds = ids;
+  $("#list").innerHTML = shown.map(cardHtml).join("") || (n ? '<div class="empty">No homes in this part of the map. Zoom out or move it.</div>' : "");
+}
+
+function select(key, fromMap) {
+  sel = key;
+  if (key) seen.add(key);
+  if (fromMap || !key) front = key;
+  pins.draw();
+  if (fromMap) { renderList(true); $("#list").scrollTo(0, 0); }
+  else $$("#list .card").forEach((c) => c.classList.toggle("sel", c.dataset.g === key));
+}
+function setHot(key) {
+  if (key === hot) return;
+  hot = key;
+  pins.draw();
+  $$("#list .card").forEach((c) => c.classList.toggle("hot", c.dataset.g === key));
+}
+
+function fit(points) {
+  if (!points.length) return;
+  const b = new google.maps.LatLngBounds();
+  points.forEach((p) => b.extend({ lat: p.lat, lng: p.lon }));
+  google.maps.event.addListenerOnce(map, "bounds_changed", () => { if (map.getZoom() > 16) map.setZoom(16); });  // one building: don't dive to the roof
+  map.fitBounds(b, mobile() ? { top: 70, bottom: 30, left: 36, right: 36 } : 56);
+}
+
+// ── my location ──────────────────────────────────────────────────────────────
+function showMe() {  // me + the eight nearest buildings, or the chosen radius
+  if (near) return map.fitBounds(ring.getBounds(), 24);
+  fit([me, ...[...groups].sort((a, b) => metres(me, a) - metres(me, b)).slice(0, 8)]);
+}
+function locate() {
+  if (!window.isSecureContext || !navigator.geolocation) {
+    return toast("Browsers only share your location with pages opened over https. Open this page from the dashboard's https address.");
+  }
+  if (watchId != null) { if (me) showMe(); return; }
+  $("#locate").classList.add("busy");
+  let listedFrom = null;
+  watchId = navigator.geolocation.watchPosition((p) => {
+    const first = !me;
+    me = { lat: p.coords.latitude, lon: p.coords.longitude };
+    $("#locate").className = "on";
+    accuracy.setOptions({ map, center: { lat: me.lat, lng: me.lon }, radius: p.coords.accuracy });
+    if (!listedFrom || metres(listedFrom, me) > 25) { listedFrom = me; update(); }  // re-sort only after a real move, not on GPS jitter
+    else pins.draw();
+    if (first) showMe();
+  }, (err) => {
+    navigator.geolocation.clearWatch(watchId);
+    watchId = null;
+    $("#locate").className = "";
+    if (!me && near) { near = 0; $("#near").value = "0"; update(); }
+    toast(err.code === 1 ? "Location is blocked for this page. Allow it in the browser's settings for this site, then tap ◎ again."
+      : "Could not get your location. Check that Location Services are on, then tap ◎ again.");
+  }, { enableHighAccuracy: true, maximumAge: 5000, timeout: 20000 });
+}
+
+// ── start ────────────────────────────────────────────────────────────────────
+const mapReady = new Promise((ok, fail) => {
+  if (!KEY) return fail(new Error("No Google Maps key. Save one as output/google_maps_key.txt on the Mac that runs the dashboard."));
+  window.initMap = ok;
+  window.gm_authFailure = () => problem("Google rejected the Maps key. In the Google Cloud console, enable “Maps JavaScript API” for the key's project and check the key's restrictions.");
+  const s = document.createElement("script");
+  s.src = `https://maps.googleapis.com/maps/api/js?key=${KEY}&v=weekly&loading=async&callback=initMap`;
+  s.onerror = () => fail(new Error("Google Maps could not be loaded (needs internet)."));
+  document.head.append(s);
+});
+
+(async () => {
+  try { await Promise.all([load(), mapReady]); } catch (err) { return problem(err.message); }
+  map = new google.maps.Map($("#map"), { center: { lat: 1.3521, lng: 103.8198 }, zoom: 11, disableDefaultUI: true, zoomControl: !mobile(),
+    gestureHandling: "greedy", clickableIcons: false, colorScheme: "FOLLOW_SYSTEM" });
+  ring = new google.maps.Circle({ strokeColor: "#1a73e8", strokeWeight: 2, strokeOpacity: .9, fillOpacity: 0, clickable: false });
+  accuracy = new google.maps.Circle({ strokeWeight: 0, fillColor: "#1a73e8", fillOpacity: .14, clickable: false });
+  transit = new google.maps.TransitLayer();
+
+  // One overlay holds every pin. Pins that would overlap a more important one shrink to a dot, so prices stay readable.
+  class Pins extends google.maps.OverlayView {
+    onAdd() {
+      this.box = document.createElement("div");
+      this.getPanes().overlayMouseTarget.append(this.box);
+      google.maps.OverlayView.preventMapHitsFrom(this.box);  // a tap on a pin must not also count as a tap on the map
+      this.box.addEventListener("click", (e) => { const p = e.target.closest(".pin"); if (p) select(p.dataset.g === sel ? null : p.dataset.g, true); });
+      this.box.addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") setHot(e.target.closest(".pin")?.dataset.g || null); });
+      this.box.addEventListener("pointerleave", () => setHot(null));
+      this.rebuild();
+    }
+    onRemove() { this.box.remove(); }
+    rebuild() {
+      if (!this.box) return;
+      this.offices = Object.entries(S.data.offices || {}).map(([name, place]) => [name, /^\s*(-?[\d.]+)\s*,\s*(-?[\d.]+)\s*$/.exec(place)]).filter(([, m]) => m)
+        .map(([name, m]) => ({ name, lat: +m[1], lon: +m[2] }));
+      this.box.innerHTML = '<div class="me" hidden></div>' + this.offices.map((o) => `<div class="office">◆ ${esc(o.name)}</div>`).join("")
+        + groups.map((g) => {
+          const n = g.rows.length, label = pinLabel(g);
+          const about = `${g.rows[0].title}, ${label}${n > 1 ? `, ${n} homes` : ""}`;
+          return `<button class="pin" data-g="${g.key}" aria-label="${esc(about)}" title="${esc(g.rows[0].title)}"><span>${esc(label)}${n > 1 ? `<i>${n}</i>` : ""}</span></button>`;
+        }).join("");
+      for (const e of this.box.querySelectorAll(".pin")) e.w = e.firstChild.offsetWidth;  // measured once, before any pin shrinks to a dot
+      this.draw();
+    }
+    draw() {
+      const proj = this.getProjection();
+      if (!proj || !this.box) return;
+      const at = (p) => proj.fromLatLngToDivPixel(new google.maps.LatLng(p.lat, p.lon));
+      const els = this.box.children, taken = [];
+      els[0].hidden = !me;
+      if (me) { const p = at(me); els[0].style.transform = `translate(${p.x}px, ${p.y}px)`; }
+      this.offices.forEach((o, i) => {
+        const p = at(o), w = o.name.length * 3.4 + 16;
+        els[1 + i].style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
+        taken.push([p.x - w, p.y - 13, p.x + w, p.y + 13]);
+      });
+      const el = new Map([...els].slice(1 + this.offices.length).map((e) => [e.dataset.g, e]));
+      const isFav = (g) => g.rows.some((r) => S.marks[r.listing_id]?.mark === "fav");
+      // who keeps a full pill when two collide: the selected pin, the hovered one, shortlisted homes, then list order
+      const order = [...groups].sort((a, b) => (b.key === sel) - (a.key === sel) || (b.key === hot) - (a.key === hot) || isFav(b) - isFav(a) || a.rank - b.rank);
+      order.forEach((g, i) => {
+        const e = el.get(g.key), p = at(g), must = g.key === sel || g.key === hot;
+        const w = e.w / 2 + 4, box = [p.x - w, p.y - 18, p.x + w, p.y + 18];
+        const dot = !must && taken.some((t) => box[0] < t[2] && box[2] > t[0] && box[1] < t[3] && box[3] > t[1]);
+        if (!dot) taken.push(box);
+        e.className = "pin" + (dot ? " dot" : "") + (g.key === sel ? " sel" : "") + (g.key === hot ? " hot" : "") + (isFav(g) ? " fav" : "")
+          + (seen.has(g.key) && g.key !== sel ? " seen" : "") + (g.rows.some((r) => r.is_new) ? " new" : "");
+        e.style.transform = `translate(${p.x}px, ${p.y}px) translate(-50%, -50%)`;
+        e.style.zIndex = dot ? 2 : 1500 - i;
+      });
+    }
+  }
+  pins = new Pins();
+  pins.setMap(map);
+  map.addListener("idle", () => renderList());
+  map.addListener("click", () => select(null));
+
+  $("#f-price").value = S.f.price ?? "";
+  $("#f-beds").value = S.f.beds ?? "";
+  update();
+  fit(rows);
+
+  $("#f-price").addEventListener("input", () => { S.f.price = $("#f-price").value; saveFilters(); });
+  $("#f-beds").addEventListener("change", () => { S.f.beds = $("#f-beds").value; saveFilters(); });
+  $$("[data-toggle]").forEach((b) => b.addEventListener("click", () => { S.f[b.dataset.toggle] = !S.f[b.dataset.toggle]; saveFilters(); }));
+  $("#more").addEventListener("click", () => { EXTRA.forEach((k) => delete S.f[k]); saveFilters(); });
+  $("#by-commute").addEventListener("click", (e) => { byCommute = e.currentTarget.classList.toggle("on"); pins.rebuild(); });
+  $("#transit").addEventListener("click", (e) => transit.setMap(e.currentTarget.classList.toggle("on") ? map : null));
+  $("#locate").addEventListener("click", locate);
+  $("#near").addEventListener("change", () => {
+    near = Number($("#near").value);
+    if (near && !me) return locate();  // the first fix applies the radius
+    update();
+    if (near) showMe(); else fit(rows);
+  });
+  $("#list").addEventListener("click", (e) => {
+    const card = e.target.closest(".card");
+    if (!card || e.target.closest("a")) return;
+    const r = S.data.rows.find((x) => x.listing_id == card.dataset.id);
+    if (e.target.closest("[data-fav]")) {
+      saveMark(r.listing_id, { mark: S.marks[r.listing_id]?.mark === "fav" ? null : "fav" });
+      return update();
+    }
+    const ph = e.target.closest("[data-photo]"), photos = r.photos || [];
+    if (ph && photos.length > 1) {  // tap the photo to see the next one
+      const i = (Number(ph.dataset.i || 0) + 1) % photos.length;
+      ph.dataset.i = i;
+      ph.querySelector("img").src = photos[i];
+      ph.querySelector(".n").textContent = `${i + 1} / ${photos.length}`;
+      return;
+    }
+    select(card.dataset.g);
+  });
+  $("#list").addEventListener("pointerover", (e) => { if (e.pointerType === "mouse") setHot(e.target.closest(".card")?.dataset.g || null); });
+  $("#list").addEventListener("pointerleave", () => setHot(null));
+  let settle;
+  $("#list").addEventListener("scroll", () => {  // phones: the card you swiped to lights up its pin
+    if (!mobile()) return;
+    clearTimeout(settle);
+    settle = setTimeout(() => {
+      const mid = innerWidth / 2;
+      setHot([...$("#list").children].find((c) => { const b = c.getBoundingClientRect(); return b.left <= mid && b.right >= mid; })?.dataset.g || null);
+    }, 120);
+  });
+  // back on this tab after a while: pick up a scrape that finished meanwhile
+  document.addEventListener("visibilitychange", async () => {
+    if (!document.hidden && Date.now() - loadedAt > 300_000) { try { await load(); update(); } catch (err) { /* server away: keep what is shown */ } }
+  });
+})();
+</script>
+</body>
+</html>
