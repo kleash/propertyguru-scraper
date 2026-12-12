@@ -1,0 +1,611 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Home finder — commute ranked</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f5f5f3; --surface: #ffffff; --surface-2: #f0f0ee; --border: #e2e2df;
+  --text: #191919; --text-2: #666666; --accent: #257de0; --accent-text: #ffffff;
+  --series-1: #257de0; --series-2: #f47230;
+  --good: #0aac23; --warning: #fbb315; --critical: #dc3c3d;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --page: #111111; --surface: #191919; --surface-2: #242424; --border: #333333;
+    --text: #efefef; --text-2: #9c9c9c; --accent: #338ced; --accent-text: #ffffff;
+    --series-1: #338ced; --series-2: #e76624;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--text);
+  font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+a { color: var(--accent); text-decoration: none; }
+button, select, input { font: inherit; color: inherit; }
+header { position: sticky; top: 0; z-index: 1000; background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 10px 14px; padding-top: max(10px, env(safe-area-inset-top)); display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+header h1 { font-size: 17px; margin: 0; flex: 1 1 auto; }
+header .sub { color: var(--text-2); font-size: 12px; font-weight: 400; display: block; }
+main { max-width: 1280px; margin: 0 auto; padding: 12px 12px 80px; }
+.btn { border: 1px solid var(--border); background: var(--surface); border-radius: 8px; padding: 8px 12px;
+  cursor: pointer; display: inline-flex; align-items: center; gap: 6px; min-height: 40px; white-space: nowrap; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-text); font-weight: 600; }
+.btn.on { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.btn:disabled { opacity: .5; cursor: default; }
+[hidden] { display: none !important; }  /* .btn sets display, which would otherwise un-hide a hidden button */
+.panel { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 12px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 12px; }
+.tile .k { color: var(--text-2); font-size: 12px; }
+.tile .v { font-size: 26px; font-weight: 700; line-height: 1.2; }
+.tile .d { color: var(--text-2); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; align-items: end; }
+label.f { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--text-2); }
+label.f input, label.f select { background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 8px; min-height: 40px; color: var(--text); width: 100%; }
+.chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.tabs { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; align-items: center; }
+.tabs .count { margin-left: auto; color: var(--text-2); font-size: 13px; }
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(330px, 1fr)); gap: 12px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+.card.hidden-mark { opacity: .55; }
+.card .thumb { display: block; aspect-ratio: 16/9; background: var(--surface-2); position: relative; overflow: hidden; flex: none; }
+.card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.card .thumb .gallery { position: absolute; inset: 0; display: flex; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory;
+  scrollbar-width: none; -webkit-overflow-scrolling: touch; overscroll-behavior-x: contain; touch-action: pan-x pan-y; }
+.card .thumb .gallery::-webkit-scrollbar { display: none; }
+.card .thumb .gallery img { flex: 0 0 100%; min-width: 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+.card .thumb .n { position: absolute; right: 8px; bottom: 8px; background: rgba(0,0,0,.72); color: #fff; border-radius: 6px; padding: 2px 8px; font-size: 12px; pointer-events: none; }
+.card .thumb .nav { position: absolute; top: 50%; transform: translateY(-50%); width: 36px; height: 36px; border-radius: 50%; border: 0;
+  background: rgba(255,255,255,.92); color: #191919; font-size: 22px; line-height: 1; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,.35); }
+.card .thumb .nav.prev { left: 8px; } .card .thumb .nav.next { right: 8px; }
+.card .thumb .dots { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); display: flex; gap: 5px; pointer-events: none; }
+.card .thumb .dots i { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,.55); box-shadow: 0 0 2px rgba(0,0,0,.5); }
+.card .thumb .dots i.on { width: 16px; border-radius: 3px; background: #fff; }
+.card .thumb .nav:disabled { opacity: 0; pointer-events: none; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-size: 13px; margin: 6px 0 0; }
+.kv dt { color: var(--text-2); } .kv dd { margin: 0; }
+.plan { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+.plan textarea, .plan input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px; color: var(--text); font: inherit; min-height: 40px; }
+.plan label { font-size: 12px; color: var(--text-2); display: flex; flex-direction: column; gap: 3px; }
+.plan label.wide { grid-column: 1 / -1; }
+.tablewrap { overflow-x: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; }
+table.t { border-collapse: collapse; width: 100%; font-size: 13px; white-space: nowrap; }
+table.t th, table.t td { padding: 7px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+table.t th { position: sticky; top: 0; background: var(--surface-2); color: var(--text-2); font-weight: 600; }
+table.t td.num, table.t th.num { text-align: right; font-variant-numeric: tabular-nums; }
+table.t tr:hover td { background: var(--surface-2); cursor: pointer; }
+.card .rank { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.72); color: #fff; border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 600; }
+.card .body { padding: 12px; display: flex; flex-direction: column; gap: 6px; flex: 1; }
+.card h3 { margin: 0; font-size: 16px; }
+.muted { color: var(--text-2); font-size: 13px; }
+.price { font-size: 20px; font-weight: 700; }
+.price span { font-size: 13px; font-weight: 400; color: var(--text-2); }
+.badge { display: inline-block; border-radius: 6px; padding: 1px 7px; font-size: 11px; font-weight: 700; border: 1px solid var(--border); color: var(--text-2); vertical-align: middle; }
+.badge.new { border-color: var(--good); color: var(--text); }
+.badge.new::before { content: "● "; color: var(--good); }
+.commutes { border-top: 1px solid var(--border); padding-top: 8px; display: flex; flex-direction: column; gap: 6px; }
+.commute .line1 { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.commute .mins { font-size: 18px; font-weight: 700; }
+.commute .who { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; }
+.legs { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.leg { background: var(--surface-2); border-radius: 6px; padding: 1px 6px; font-size: 12px; color: var(--text); }
+.leg b { font-weight: 700; }
+.total { font-weight: 600; font-size: 13px; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: auto; padding-top: 6px; }
+.actions .btn { flex: 1 1 auto; justify-content: center; }
+#status { display: none; }
+#status.show { display: block; }
+.bar { height: 6px; background: var(--surface-2); border-radius: 3px; overflow: hidden; margin: 8px 0; }
+.bar > div { height: 100%; background: var(--accent); width: 0; transition: width .4s; }
+pre.log { background: var(--surface-2); border-radius: 8px; padding: 8px; font-size: 11px; max-height: 220px; overflow: auto; white-space: pre-wrap; word-break: break-all; margin: 8px 0 0; }
+.office-row { display: grid; grid-template-columns: 1fr 2fr auto; gap: 8px; margin-bottom: 8px; }
+.office-row input { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 8px; min-height: 40px; min-width: 0; }
+.legend { display: flex; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-2); margin: 8px 0; align-items: center; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 4px; vertical-align: -1px; }
+#chart svg { width: 100%; height: auto; display: block; }
+#chart .dot { cursor: pointer; stroke: var(--surface); stroke-width: 2; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); border: 1px solid var(--border); border-radius: 8px;
+  padding: 6px 9px; font-size: 12px; box-shadow: 0 4px 14px rgba(0,0,0,.18); display: none; z-index: 2000; max-width: 240px; }
+.err { color: var(--text); border-left: 4px solid var(--critical); padding-left: 8px; }
+.badge.gone { border-color: var(--text-2); color: var(--text); }
+.pbar { height: 4px; border-radius: 2px; background: var(--surface-2); margin-top: 3px; min-width: 50px; }
+.pbar i { display: block; height: 100%; border-radius: 2px; background: var(--series-1); }
+.chg { display: flex; gap: 8px; align-items: baseline; padding: 7px 0; border-top: 1px solid var(--border); }
+.chg .badge { flex: none; min-width: 64px; text-align: center; }
+h3.day { font-size: 14px; margin: 16px 0 6px; }
+.empty { text-align: center; color: var(--text-2); padding: 40px 10px; }
+details > summary { cursor: pointer; font-weight: 600; }
+details.desc summary { font-weight: 400; color: var(--accent); font-size: 13px; }
+details.desc p { white-space: pre-wrap; font-size: 13px; margin: 6px 0 0; }
+@media (max-width: 520px) { .cards { grid-template-columns: 1fr; } .office-row { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Home finder <span class="sub" id="updated">Loading…</span></h1>
+  <button class="btn on" id="btn-refresh" hidden>New data · refresh</button>
+  <button class="btn" id="btn-settings">⚙ Settings</button>
+  <button class="btn primary" id="btn-scrape">↻ Scrape</button>
+</header>
+<main>
+  <section class="panel" id="status">
+    <strong id="status-title"></strong>
+    <div class="bar"><div id="status-bar"></div></div>
+    <button class="btn" id="btn-stop">Stop</button>
+    <details><summary class="muted">Log</summary><pre class="log" id="status-log"></pre></details>
+  </section>
+
+  <section class="panel" id="settings" hidden>
+    <h2 style="margin:0 0 10px;font-size:16px">What to scrape</h2>
+    <div class="filters">
+      <label class="f">Listing type<select id="s-type"><option value="rent">For rent</option><option value="sale">For sale</option></select></label>
+      <label class="f">Min bedrooms<select id="s-beds"></select></label>
+      <label class="f">Min bathrooms<select id="s-baths"></select></label>
+      <label class="f">Min price (S$)<input id="s-min" type="number" inputmode="numeric" placeholder="none"></label>
+      <label class="f">Max price (S$)<input id="s-max" type="number" inputmode="numeric" placeholder="none"></label>
+      <label class="f">Reach office by<input id="s-arrive" type="time" value="09:00"></label>
+      <label class="f">Auto re-scrape<select id="s-auto"><option value="0">Off</option><option value="3">Every 3 hours</option><option value="6">Every 6 hours</option><option value="12">Every 12 hours</option><option value="24">Every 24 hours</option></select></label>
+      <label class="f">Scrape daily at (blank = off)<input id="s-daily" type="time"></label>
+    </div>
+    <div class="chips">
+      <label class="btn"><input type="checkbox" id="s-N" checked> Condo / apartment / EC</label>
+      <label class="btn"><input type="checkbox" id="s-H" checked> HDB</label>
+      <label class="btn"><input type="checkbox" id="s-L"> Landed</label>
+    </div>
+    <h2 style="margin:14px 0 6px;font-size:16px">Offices to commute to</h2>
+    <p class="muted" style="margin:0 0 8px">Address, building name, or <code>lat,lon</code>. Rename them as you like (e.g. “My office”, “Wife's office”). Public transport on a weekday, arriving by the time above.</p>
+    <div id="offices"></div>
+    <div class="chips">
+      <button class="btn" id="btn-add-office">+ Add office</button>
+      <button class="btn primary" id="btn-run">↻ Scrape with these settings</button>
+      <button class="btn" id="btn-recalc">Recalculate commute only</button>
+    </div>
+    <p class="err" id="settings-error" hidden></p>
+  </section>
+
+  <section class="tiles" id="tiles"></section>
+
+  <details class="panel" id="fpanel" open>
+    <summary>Sort and filter</summary>
+    <div class="filters" id="filters" style="margin-top:10px">
+      <label class="f">Sort by<select id="f-sort"></select></label>
+      <label class="f">Search<input id="f-q" type="search" placeholder="condo, street, MRT, area"></label>
+      <label class="f">Max rent (S$)<input id="f-price" type="number" inputmode="numeric" placeholder="any"></label>
+      <label class="f">Max total commute (min)<input id="f-total" type="number" inputmode="numeric" placeholder="any"></label>
+      <label class="f">Max single commute (min)<input id="f-max" type="number" inputmode="numeric" placeholder="any"></label>
+      <label class="f">Max walk to MRT (min)<input id="f-mrt" type="number" inputmode="numeric" placeholder="any"></label>
+      <label class="f">Min bedrooms<select id="f-beds"><option value="">Any</option><option>3</option><option>4</option><option>5</option></select></label>
+      <label class="f">Min size (sqft)<input id="f-sqft" type="number" inputmode="numeric" placeholder="any"></label>
+      <label class="f">Type<select id="f-kind"><option value="">All</option><option value="N">Condo / apartment</option><option value="H">HDB</option><option value="L">Landed</option></select></label>
+      <label class="f">Max building age (years)<input id="f-age" type="number" inputmode="numeric" placeholder="any"></label>
+      <label class="f">Furnishing<select id="f-furn"><option value="">Any</option><option>Fully furnished</option><option>Partially furnished</option><option>Unfurnished</option></select></label>
+      <label class="f">Floor<select id="f-floor"><option value="">Any</option><option value="High">High</option><option value="Middle">Middle</option><option value="Low">Low</option><option value="Ground">Ground</option></select></label>
+    </div>
+    <div class="chips">
+      <button class="btn" data-toggle="newOnly">New only</button>
+      <button class="btn" data-toggle="favOnly">★ Shortlist only</button>
+      <button class="btn" data-toggle="showHidden">Show hidden</button>
+      <button class="btn" data-toggle="showRooms" title="Single rooms advertised as whole units (under 400 sqft)">Show room rentals</button>
+      <button class="btn" id="btn-reset">Reset filters</button>
+      <a class="btn" href="/api/excel">⬇ Excel</a>
+    </div>
+  </details>
+
+  <div class="tabs">
+    <button class="btn on" data-view="list">List</button>
+    <a class="btn" href="/map">Map</a>
+    <button class="btn" data-view="table">Table</button>
+    <button class="btn" data-view="chart">Rent vs commute</button>
+    <button class="btn" data-view="changes">Changes</button>
+    <button class="btn on" id="btn-condo" hidden></button>
+    <span class="count" id="count"></span>
+  </div>
+
+  <section id="view-list"><div class="cards" id="cards"></div><div style="text-align:center;margin-top:14px"><button class="btn" id="btn-more">Show more</button></div></section>
+  <section id="view-table" hidden><div class="tablewrap"><table class="t" id="table"></table></div></section>
+  <section id="view-chart" hidden>
+    <div class="panel">
+      <strong>Monthly rent against total commute</strong>
+      <div class="muted">Each dot is a listing. Lower-left is cheaper and closer. Tap a dot to jump to it.</div>
+      <div class="legend"><span><i style="background:var(--series-1)"></i>Condo / apartment</span><span><i style="background:var(--series-2)"></i>HDB</span></div>
+      <div id="chart"></div>
+    </div>
+  </section>
+  <section id="view-changes" hidden>
+    <div class="panel">
+      <strong>What gets rented fastest</strong>
+      <div class="muted" id="fast-note"></div>
+      <div class="chips" id="fast-by"></div>
+      <div class="tablewrap" style="margin-top:10px;border:0"><table class="t" id="fast"></table></div>
+    </div>
+    <div class="panel"><strong>Changelog</strong><div id="changelog"></div></div>
+  </section>
+</main>
+<div id="tip"></div>
+
+<script src="/shared.js"></script>
+<script>
+// ── data ─────────────────────────────────────────────────────────────────────
+async function loadData() {
+  S.data = await api("/api/data");
+  S.marks = S.data.marks || {};
+  const offices = Object.keys(S.data.offices || {});
+  const sort = $("#f-sort"), keep = S.f.sort || "total";
+  sort.innerHTML = [["total", "Both commutes added up"], ["max", "Longer of the two commutes"],
+    ...offices.map((o) => ["o:" + o, "Commute to " + o]),
+    ["price", "Rent: low to high"], ["psf", "S$ per sqft"], ["newest", "Newest listed"], ["built", "Newest building"], ["size", "Largest"], ["mrt", "Walk to MRT"], ["fairprice", "Nearest FairPrice"], ["park", "Nearest big park / reservoir"], ["viewing", "Viewing time (soonest)"]]
+    .map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join("");
+  sort.value = [...sort.options].some((o) => o.value === keep) ? keep : "total";
+  fillSettings();
+  render();
+  if (location.hash.startsWith("#l-")) {  // "Details" on the map page lands on that listing's card
+    const id = Number(location.hash.slice(3));
+    history.replaceState(null, "", location.pathname);
+    jump(id);
+  }
+}
+
+// ── rendering ────────────────────────────────────────────────────────────────
+function median(a) { a = a.filter((x) => x != null).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; }
+function ago(unix) {
+  const m = Math.round((Date.now() / 1000 - unix) / 60);
+  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : `${Math.round(m / 1440)} d ago`;
+}
+
+function renderTiles(rows) {
+  const all = S.data.rows, best = rows.find((r) => r.commute_total_min != null && (S.f.sort || "total") === "total")
+    || [...rows].sort((a, b) => sortKey(a, "total") - sortKey(b, "total"))[0];
+  const exact = all.filter((r) => Object.values(r.commute || {}).length && Object.values(r.commute).every((c) => !c.estimate)).length;
+  const tiles = [
+    ["Listings shown", `${rows.length}`, `of ${all.length} scraped`],
+    ["Shortest total commute", best?.commute_total_min != null ? `${best.commute_total_min} min` : "–", best?.commute_total_min != null ? best.title : "no commute data yet"],
+    ["Median rent", rows.length ? "S$ " + fmt(median(rows.map((r) => r.price_sgd))) : "–", rows.length ? `S$ ${fmt(Math.min(...rows.map((r) => r.price_sgd ?? 1e9)))} – ${fmt(Math.max(...rows.map((r) => r.price_sgd ?? 0)))}` : ""],
+    ["New in last 48 hours", `${all.filter((r) => r.is_new).length}`, `${Object.values(S.marks).filter((m) => m.mark === "fav").length} shortlisted`],
+    ["Exact routes", `${exact}`, exact < all.length ? `${all.length - exact} without an exact route yet` : "all listings routed"],
+  ];
+  $("#tiles").innerHTML = tiles.map(([k, v, d]) => `<div class="tile"><div class="k">${esc(k)}</div><div class="v">${esc(v)}</div><div class="d" title="${esc(d)}">${esc(d)}</div></div>`).join("");
+}
+
+function legHtml(l) {
+  if (l.mode === "WALK") return `<span class="leg">🚶 ${l.min} min</span>`;
+  const icon = l.mode === "BUS" ? "🚌" : "🚇";
+  return `<span class="leg">${icon} <b>${esc(l.line)}</b> ${esc(l.from)} → ${esc(l.to)} · ${l.min} min</span>`;
+}
+
+function commuteHtml(r) {
+  const offices = S.data.offices || {}, names = Object.keys(offices);
+  if (!names.length) return "";
+  const parts = names.map((name) => {
+    const c = commuteOf(r, name);
+    const maps = r.lat != null ? `<a href="${esc(`https://www.google.com/maps/dir/?api=1&origin=${r.lat},${r.lon}&destination=${encodeURIComponent(offices[name])}&travelmode=transit`)}" target="_blank" rel="noopener">Google Maps</a>` : "";
+    if (!c) return `<div class="commute"><div class="who"><b>${esc(name)}</b>${maps}</div><div class="muted">No public-transport route found</div></div>`;
+    const bits = [c.estimate ? "estimate — exact route pending" : c.transfers === 0 ? "direct" : `${c.transfers} transfer${c.transfers > 1 ? "s" : ""}`,
+      !c.estimate && `walk ${c.walk_min} min`].filter(Boolean);
+    return `<div class="commute"><div class="who"><b>${esc(name)}</b>${maps}</div>
+      <div class="line1"><span class="mins">Leave ${c.estimate ? "~" : ""}${esc(c.depart || "?")}</span><span>${c.estimate ? "~" : ""}${c.min} min · arrive ${esc(c.arrive || "")}</span></div>
+      <div class="muted">${esc(bits.join(" · "))}</div>
+      ${c.legs?.length ? `<div class="legs">${c.legs.map(legHtml).join("")}</div>` : ""}</div>`;
+  });
+  const total = r.commute_total_min != null && names.length > 1 ? `<div class="total">Both commutes ${r.commute_total_min} min · longer one ${r.commute_max_min} min${r.geo_source === "mrt" ? ' <span class="badge" title="Address not found on the map; routed from the nearest MRT plus the listed walk">from nearest MRT</span>' : ""}</div>` : "";
+  return `<div class="commutes">${parts.join("")}${total}</div>`;
+}
+
+function cardHtml(r, i) {
+  const m = S.marks[r.listing_id] || {}, mark = m.mark;
+  const facts = [r.bedrooms != null && `${r.bedrooms} bed`, r.bathrooms != null && `${r.bathrooms} bath`, r.floor_area_sqft && `${fmt(r.floor_area_sqft)} sqft`,
+    r.unit_type, r.top || (r.build_year ? `built ${r.build_year}` : "year built unknown"), r.furnishing, r.floor_level, r.lease_term, r.availability].filter((x) => x && !/prefer not to say/i.test(x));
+  const mrts = r.nearby_mrts?.length ? r.nearby_mrts.map((x) => `${x.name} ${x.min} min${x.future ? " (future)" : ""}`).join(" · ") : r.nearest_mrt;
+  const near = [r.fairprice_m != null && `🛒 ${r.fairprice_name} ${dist(r.fairprice_m)}`, r.park_m != null && `🌳 ${r.park_name} ${dist(r.park_m)}`].filter(Boolean).join(" · ");
+  const cab = Object.entries(r.commute || {}).filter(([, c]) => c.car_km != null).map(([o, c]) => `${o} ${c.car_km} km`).join(" · ");
+  const condo = (S.data.condos || {})[r.project_id];
+  const size = condo && [condo.units && `${fmt(condo.units)} units`, condo.blocks && `${condo.blocks} block${condo.blocks > 1 ? "s" : ""}`, condo.floors && `up to ${condo.floors} floors`,
+    condo.completion && `built ${condo.completion}`, condo.rating && `★ ${condo.rating} (${condo.reviews} review${condo.reviews > 1 ? "s" : ""})`].filter(Boolean).join(" · ");
+  const pools = condo?.pools?.length ? `🏊 ${condo.pools.length} pool${condo.pools.length > 1 ? "s" : ""}: ${condo.pools.join(", ")}` : "";
+  const same = r.project_id ? S.data.rows.filter((x) => x.project_id === r.project_id).length - 1 : 0;
+  const phone = r.agent_phone ? String(r.agent_phone).replace(/[^\d+]/g, "") : null;
+  const wa = phone ? `https://wa.me/${phone.replace("+", "")}?text=${encodeURIComponent(`Hi ${r.agent_name || ""}, I'm interested in ${r.title} (${r.price_pretty || ""}, ${r.bedrooms} bed) ${r.listing_url}\nIs it still available, and when can I view it?`)}` : null;
+  const photos = [...(r.photos?.length ? r.photos : r.thumbnail ? [r.thumbnail] : []), ...(r.floor_plans || [])];
+  const kv = [["Address", [r.street_address || r.full_address, r.postcode && `S(${r.postcode})`].filter(Boolean).join(", ")], ["Area", r.region], ["Tenure", r.tenure], ["Developer", r.developer],
+    ["Amenities", r.amenities?.join(", ")], [condo?.facilities?.length ? "Condo facilities" : "Facilities", (condo?.facilities?.length ? condo.facilities : r.facilities)?.join(", ")],
+    ["Condo developer", condo?.developer],
+    ["Schools nearby", r.schools?.map((x) => `${x.name} (${x.distance})`).join(", ")],
+    ["Agent", [r.agent_name, r.agency_name, r.agent_rating && `rated ${r.agent_rating}`].filter(Boolean).join(" · ")],
+    ["CEA licence", r.agent_license], ["Listing ID", r.listing_id]]
+    .filter(([, v]) => v && v !== "-").map(([k, v]) => `<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join("");
+  return `<article class="card ${mark === "hide" ? "hidden-mark" : ""}" id="l-${r.listing_id}">
+    <div class="thumb"><div class="gallery">${photos.map((p) => `<img loading="lazy" referrerpolicy="no-referrer" src="${esc(p)}" alt="">`).join("")}</div>
+      <span class="rank">#${i + 1}</span>${photos.length > 1 ? `<button class="nav prev" data-nav="-1" aria-label="Previous photo" disabled>‹</button><button class="nav next" data-nav="1" aria-label="Next photo">›</button><span class="n">1 / ${photos.length}${r.floor_plans?.length ? " · incl. floor plan" : ""}</span><span class="dots">${photos.slice(0, 8).map((_, j) => `<i class="${j ? "" : "on"}"></i>`).join("")}</span>` : ""}</div>
+    <div class="body">
+      <h3>${esc(r.title)} ${r.is_new ? '<span class="badge new">NEW</span>' : ""} ${r.is_verified ? '<span class="badge">Verified</span>' : ""}</h3>
+      ${r.headline ? `<div class="muted">${esc(r.headline)}</div>` : ""}
+      <div class="price">${esc(r.price_pretty || "S$ " + fmt(r.price_sgd))} <span>${r.price_psf ? `S$ ${r.price_psf} psf` : ""}</span></div>
+      <div>${esc(facts.join(" · "))}</div>
+      ${mrts ? `<div class="muted">🚇 ${esc(mrts)}</div>` : ""}
+      ${near ? `<div class="muted" title="Nearest FairPrice supermarket, and nearest park or reservoir of 5 hectares or more">${esc(near)} <small>(straight line)</small></div>` : ""}
+      ${cab ? `<div class="muted">🚕 By car: ${esc(cab)}</div>` : ""}
+      ${size ? `<div class="muted">🏢 ${esc(size)}</div>` : ""}
+      ${pools ? `<div class="muted">${esc(pools)}</div>` : ""}
+      ${same > 0 && S.f.condo !== r.project_id ? `<div><a href="#" data-condo="${r.project_id}">${same} more listing${same > 1 ? "s" : ""} in ${esc(condo?.name || r.title)} →</a></div>` : ""}
+      ${commuteHtml(r)}
+      <details class="desc"><summary>Full details${r.description ? " and description" : ""}</summary><dl class="kv">${kv}</dl>${r.description ? `<p>${esc(r.description)}</p>` : ""}</details>
+      <details class="desc" ${m.note || m.viewing ? "open" : ""}><summary>Notes and viewing time</summary>
+        <div class="plan" data-id="${r.listing_id}">
+          <label>Viewing<input type="datetime-local" data-plan="viewing" value="${esc(m.viewing || "")}"></label>
+          <label class="wide">Notes<textarea rows="2" data-plan="note" placeholder="e.g. agent replied, bring tape measure">${esc(m.note || "")}</textarea></label>
+        </div></details>
+      <div class="muted">Listed ${esc(r.posted_on || "?")} · ${esc(r.agent_name || "")}${phone ? ` · <a href="tel:${esc(phone)}">${esc(phone)}</a>` : ""}</div>
+      <div class="actions">
+        <a class="btn primary" href="${esc(r.listing_url)}" target="_blank" rel="noopener">Open listing</a>
+        ${wa ? `<a class="btn" href="${esc(wa)}" target="_blank" rel="noopener">WhatsApp agent</a>` : ""}
+        <button class="btn ${mark === "fav" ? "on" : ""}" data-mark="fav" data-id="${r.listing_id}">${mark === "fav" ? "★ Shortlisted" : "☆ Shortlist"}</button>
+        <button class="btn ${mark === "hide" ? "on" : ""}" data-mark="hide" data-id="${r.listing_id}">${mark === "hide" ? "Unhide" : "Hide"}</button>
+      </div>
+    </div></article>`;
+}
+
+function renderTable(rows) {
+  const offices = Object.keys(S.data.offices || {});
+  const base = ["#", "Listing", "Rent", "psf", "Bed", "Bath", "sqft", "Type", "Furnishing", "Floor", "MRT walk"];
+  const head = [...base, ...offices.flatMap((o) => [`${o}: leave`, "min", "car km"]), "Both min", "FairPrice m", "Park m", "Nearest park", "Listed", "Viewing"];
+  const text = new Set([1, 7, 8, 9, head.length - 3, head.length - 2, head.length - 1]);  // every other column is a number
+  $("#table").innerHTML = `<thead><tr>${head.map((h, i) => `<th class="${text.has(i) ? "" : "num"}">${esc(h)}</th>`).join("")}</tr></thead><tbody>` +
+    rows.map((r, i) => {
+      const cells = [i + 1, (S.marks[r.listing_id]?.mark === "fav" ? "★ " : "") + (r.title || ""), fmt(r.price_sgd), r.price_psf ?? "", r.bedrooms ?? "", r.bathrooms ?? "", fmt(r.floor_area_sqft),
+        r.unit_type || "", r.furnishing || "", (r.floor_level || "").replace(" floor level", ""), r.mrt_walk_min != null ? r.mrt_walk_min + " min" : "",
+        ...offices.flatMap((o) => { const c = commuteOf(r, o); return c ? [(c.estimate ? "~" : "") + (c.depart || ""), (c.estimate ? "~" : "") + c.min, c.car_km ?? ""] : ["", "", ""]; }),
+        r.commute_total_min ?? "", r.fairprice_m ?? "", r.park_m ?? "", r.park_name || "", r.posted_on || "", (S.marks[r.listing_id]?.viewing || "").replace("T", " ")];
+      return `<tr data-id="${r.listing_id}">${cells.map((c, j) => `<td class="${text.has(j) ? "" : "num"}">${esc(c)}</td>`).join("")}</tr>`;
+    }).join("") + "</tbody>";
+}
+
+function render() {
+  const rows = filtered();
+  S.rows = rows;
+  const d = S.data;
+  $("#updated").textContent = d.generated_at
+    ? `${d.filters?.listing_type === "sale" ? "For sale" : "For rent"} · updated ${ago(d.generated_at)} · reach office by ${d.arrive_by || "09:00"}${d.pages_failed ? ` · ⚠ ${d.pages_failed} page(s) failed` : ""}`
+    : "No data yet — press Scrape";
+  renderTiles(rows);
+  $("#count").textContent = `${rows.length} listing${rows.length === 1 ? "" : "s"}`;
+  $("#btn-condo").hidden = !S.f.condo;
+  if (S.f.condo) $("#btn-condo").textContent = `✕ Only ${d.condos?.[S.f.condo]?.name || rows[0]?.title || "this condo"} · show all`;
+  $$("[data-toggle]").forEach((b) => b.classList.toggle("on", !!S.f[b.dataset.toggle]));
+  $$("[data-view]").forEach((b) => b.classList.toggle("on", b.dataset.view === S.view));
+  for (const v of ["list", "table", "chart", "changes"]) $("#view-" + v).hidden = S.view !== v;
+  if (S.view === "list") {
+    $("#cards").innerHTML = rows.length ? rows.slice(0, S.shown).map(cardHtml).join("")
+      : `<div class="empty">${d.rows.length ? "No listings match these filters." : "Nothing scraped yet. Press “Scrape”."}</div>`;
+    $("#btn-more").hidden = rows.length <= S.shown;
+    $("#btn-more").textContent = `Show more (${Math.max(rows.length - S.shown, 0)} left)`;
+  } else if (S.view === "table") renderTable(rows);
+  else if (S.view === "changes") renderChanges();
+  else renderChart(rows);
+}
+
+// ── changes: what left the site, and which kinds leave fastest ────────────────
+const band = (v, edges, unit) => { if (v == null) return "Unknown"; const i = edges.findIndex((e) => v < e);
+  return i === 0 ? `Under ${fmt(edges[0])}${unit}` : i < 0 ? `${fmt(edges.at(-1))}${unit} and over` : `${fmt(edges[i - 1])}–${fmt(edges[i] - 1)}${unit}`; };
+const KINDS = { "Type": (r) => r.unit_type, "Bedrooms": (r) => (r.bedrooms ? r.bedrooms + " bed" : null),
+  "Rent": (r) => band(r.price_sgd, [3500, 4000, 4500, 5000], ""), "Furnishing": (r) => r.furnishing,
+  "Walk to MRT": (r) => band(r.mrt_walk_min, [6, 11, 16], " min"), "Area": (r) => r.region };
+// Listings drop off PropertyGuru by themselves after about a month (seen: every one gone at 32-33 days),
+// so only one that leaves earlier counts as taken: rented or withdrawn.
+const expired = (r) => daysListed(r, r.gone_at) >= 30;
+const daysListed = (r, until) => { const from = r.posted_unix || r.first_seen; return from ? Math.max((until - from) / 86400, 0) : null; };
+function renderChanges() {
+  const d = S.data, gone = d.gone || [], now = Date.now() / 1000, by = KINDS[S.fastBy] ? S.fastBy : "Type";
+  $("#fast-by").innerHTML = Object.keys(KINDS).map((k) => `<button class="btn${k === by ? " on" : ""}" data-fast="${k}">${k}</button>`).join("");
+  $("#fast-note").textContent = `Since tracking began` +
+    (d.tracking_since ? ` on ${new Date(d.tracking_since * 1000).toLocaleDateString("en-SG", { day: "numeric", month: "short" })}` : "") +
+    `, ${gone.filter((r) => !expired(r)).length} of ${gone.length + d.rows.length} listings were taken and ${gone.filter(expired).length} expired. ` +
+    "Taken = left this search within 30 days of posting (rented, withdrawn, or re-priced out of it). Expired = sat for a month without a taker. These numbers firm up as daily scrapes add up.";
+  const groups = {};
+  const add = (r, key) => { const g = (groups[KINDS[by](r) || "Unknown"] ??= { active: [], gone: [], expired: [] }); g[key].push(r); };
+  d.rows.forEach((r) => add(r, "active")); gone.forEach((r) => add(r, expired(r) ? "expired" : "gone"));
+  const rows = Object.entries(groups).map(([name, g]) => ({ name, n: g.active.length + g.gone.length + g.expired.length, gone: g.gone.length, expired: g.expired.length,
+    share: g.gone.length / (g.active.length + g.gone.length + g.expired.length), took: median(g.gone.map((r) => daysListed(r, r.gone_at))),
+    age: median(g.active.map((r) => daysListed(r, now))) })).sort((a, b) => b.share - a.share || (a.age ?? 1e9) - (b.age ?? 1e9));
+  const day = (v) => (v == null ? "–" : v < 10 ? v.toFixed(1) : Math.round(v));
+  $("#fast").innerHTML = `<thead><tr><th>${by}</th><th class="num">Tracked</th><th class="num">Taken</th><th class="num">% taken</th>` +
+    `<th class="num" title="Median days between posting and being taken">Days until taken</th><th class="num">Expired</th>` +
+    `<th class="num" title="Median days the ones still listed have been up">Days listed so far</th></tr></thead><tbody>` +
+    rows.map((g) => `<tr><td>${esc(g.name)}</td><td class="num">${g.n}</td><td class="num">${g.gone}</td>` +
+      `<td class="num">${Math.round(g.share * 100)}%<div class="pbar"><i style="width:${Math.round(g.share * 100)}%"></i></div></td>` +
+      `<td class="num">${day(g.took)}</td><td class="num">${g.expired}</td><td class="num">${day(g.age)}</td></tr>`).join("") + "</tbody>";
+
+  const known = new Map([...gone, ...d.rows].map((r) => [String(r.listing_id), r]));
+  const LABEL = { new: "NEW", gone: "TAKEN", expired: "EXPIRED", back: "BACK", price: "PRICE" }, days = new Map();
+  for (const e of [...(d.changes || [])].reverse()) {
+    const key = new Date(e.t * 1000).toLocaleDateString("en-SG", { weekday: "short", day: "numeric", month: "short" });
+    const r = known.get(String(e.id));
+    days.set(key, [...(days.get(key) || []), e.type === "gone" && r && daysListed(r, e.t) >= 30 ? { ...e, type: "expired" } : e]);
+  }
+  $("#changelog").innerHTML = [...days].map(([date, events]) => {
+    const tally = Object.keys(LABEL).map((t) => [events.filter((e) => e.type === t).length, LABEL[t].toLowerCase()]).filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(" · ");
+    return `<h3 class="day">${esc(date)} <span class="muted">· ${tally}</span></h3>` + events.map((e) => {
+      const r = known.get(String(e.id)) || {}, live = !r.gone_at && r.listing_id;
+      const what = e.type === "price" ? `S$ ${fmt(e.was)} → <b>S$ ${fmt(e.price)}</b> (${e.price < e.was ? "down" : "up"} ${fmt(Math.abs(e.price - e.was))})`
+        : `S$ ${fmt(e.price)}` + (["gone", "expired"].includes(e.type) && daysListed(r, e.t) != null ? ` · was listed ${day(daysListed(r, e.t))} days` : "");
+      const title = live ? `<a href="#" data-jump="${r.listing_id}">${esc(r.title)}</a>` : `<a href="${esc(r.listing_url)}" target="_blank" rel="noopener">${esc(r.title || "Listing " + e.id)}</a>`;
+      return `<div class="chg"><span class="badge ${e.type}">${LABEL[e.type]}</span><div>${title} <span class="muted">${esc([r.bedrooms && r.bedrooms + " bed", r.unit_type, r.region].filter(Boolean).join(" · "))}</span><br>${what}</div></div>`;
+    }).join("");
+  }).join("") || `<div class="empty">No changes yet. The first scrape is the baseline; each later scrape adds what appeared, left or changed price.</div>`;
+}
+$("#btn-condo").addEventListener("click", () => { delete S.f.condo; saveFilters(); });
+document.addEventListener("click", (e) => {
+  const c = e.target.closest("[data-condo]");
+  if (c) { e.preventDefault(); S.f.condo = Number(c.dataset.condo); S.view = "list"; saveFilters(); $(".tabs").scrollIntoView(); }
+  const f = e.target.closest("[data-fast]"), j = e.target.closest("[data-jump]");
+  if (f) { S.fastBy = f.dataset.fast; renderChanges(); }
+  if (j) { e.preventDefault(); jump(Number(j.dataset.jump)); }
+});
+
+function jump(id) {
+  S.view = "list";
+  S.shown = Math.max(S.shown, S.rows.findIndex((r) => r.listing_id === id) + 1);
+  render();
+  document.getElementById("l-" + id)?.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+// ── scatter: rent vs total commute ───────────────────────────────────────────
+function renderChart(rows) {
+  const pts = rows.filter((r) => r.commute_total_min != null && r.price_sgd != null);
+  if (!pts.length) { $("#chart").innerHTML = '<div class="empty">No commute data to plot yet.</div>'; return; }
+  const W = 900, H = 480, m = { l: 62, r: 16, t: 12, b: 44 };
+  const xs = pts.map((r) => r.commute_total_min), ys = pts.map((r) => r.price_sgd);
+  const pad = (lo, hi, step) => [Math.floor(lo / step) * step, Math.ceil(hi / step) * step || step];
+  const [x0, x1] = pad(Math.min(...xs), Math.max(...xs), 20), [y0, y1] = pad(Math.min(...ys), Math.max(...ys), 500);
+  const X = (v) => m.l + ((v - x0) / (x1 - x0 || 1)) * (W - m.l - m.r), Y = (v) => H - m.b - ((v - y0) / (y1 - y0 || 1)) * (H - m.t - m.b);
+  const ticks = (lo, hi, step) => Array.from({ length: Math.round((hi - lo) / step) + 1 }, (_, i) => lo + i * step);
+  let g = "";
+  for (const t of ticks(y0, y1, y1 - y0 > 4000 ? 1000 : 500)) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--border)"/><text x="${m.l - 8}" y="${Y(t) + 4}" text-anchor="end" font-size="12" fill="var(--text-2)">${fmt(Math.round(t))}</text>`;
+  for (const t of ticks(x0, x1, x1 - x0 > 200 ? 40 : 20)) g += `<text x="${X(t)}" y="${H - m.b + 18}" text-anchor="middle" font-size="12" fill="var(--text-2)">${Math.round(t)}</text>`;
+  g += `<text x="${(W + m.l) / 2}" y="${H - 6}" text-anchor="middle" font-size="12" fill="var(--text-2)">Total commute to all offices (minutes)</text>`;
+  g += `<text transform="translate(14 ${H / 2}) rotate(-90)" text-anchor="middle" font-size="12" fill="var(--text-2)">Rent (S$ / month)</text>`;
+  const dots = pts.map((r) => `<circle class="dot" data-id="${r.listing_id}" cx="${X(r.commute_total_min)}" cy="${Y(r.price_sgd)}" r="6" fill="var(--series-${r.property_group === "H" ? 2 : 1})"/>`).join("");
+  $("#chart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Scatter plot of monthly rent against total commute">${g}${dots}</svg>`;
+}
+const tip = $("#tip");
+$("#chart").addEventListener("pointermove", (e) => {
+  const id = e.target.dataset?.id, r = id && S.rows.find((x) => x.listing_id == id);
+  if (!r) { tip.style.display = "none"; return; }
+  tip.innerHTML = `<b>${esc(r.title)}</b><br>${esc(r.price_pretty || "")} · ${r.bedrooms} bed · ${fmt(r.floor_area_sqft)} sqft<br>Total commute ${r.commute_total_min} min<br>${Object.entries(r.commute).map(([n, c]) => `${esc(n)}: ${c.min} min`).join("<br>")}`;
+  tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - 250) + "px";
+  tip.style.top = e.clientY + 12 + "px";
+});
+$("#chart").addEventListener("pointerleave", () => (tip.style.display = "none"));
+$("#chart").addEventListener("click", (e) => { if (e.target.dataset?.id) { tip.style.display = "none"; jump(Number(e.target.dataset.id)); } });
+
+// ── filters ──────────────────────────────────────────────────────────────────
+const FIELDS = { sort: "#f-sort", q: "#f-q", price: "#f-price", total: "#f-total", max: "#f-max", mrt: "#f-mrt", beds: "#f-beds", sqft: "#f-sqft", kind: "#f-kind", furn: "#f-furn", floor: "#f-floor", age: "#f-age" };
+function saveFilters() { localStorage.setItem("filters", JSON.stringify(S.f)); S.shown = 30; render(); }
+for (const [k, sel] of Object.entries(FIELDS)) {
+  if (S.f[k] != null && k !== "sort") $(sel).value = S.f[k];
+  $(sel).addEventListener("input", () => { S.f[k] = $(sel).value; saveFilters(); });
+}
+$$("[data-toggle]").forEach((b) => b.addEventListener("click", () => { S.f[b.dataset.toggle] = !S.f[b.dataset.toggle]; saveFilters(); }));
+$$("[data-view]").forEach((b) => b.addEventListener("click", () => { S.view = b.dataset.view; render(); }));
+$("#btn-reset").addEventListener("click", () => { S.f = { sort: "total" }; for (const sel of Object.values(FIELDS)) $(sel).value = ""; $("#f-sort").value = "total"; saveFilters(); });
+$("#btn-more").addEventListener("click", () => { S.shown += 30; render(); });
+$("#cards").addEventListener("click", (e) => {
+  const nav = e.target.closest("[data-nav]");
+  if (nav) {
+    const g = nav.parentElement.querySelector(".gallery");
+    g.scrollBy({ left: Number(nav.dataset.nav) * g.clientWidth, behavior: "smooth" });
+    return;
+  }
+  const b = e.target.closest("[data-mark]");
+  if (!b) return;
+  const id = b.dataset.id;
+  saveMark(id, { mark: S.marks[id]?.mark === b.dataset.mark ? null : b.dataset.mark });
+  render();
+});
+// photo counter + arrow state follow the swipe position (scroll does not bubble: capture it)
+$("#cards").addEventListener("scroll", (e) => {
+  const g = e.target;
+  if (!g.classList?.contains("gallery")) return;
+  const n = g.children.length, i = Math.min(n - 1, Math.round(g.scrollLeft / g.clientWidth)), box = g.parentElement;
+  const label = box.querySelector(".n");
+  label.textContent = label.textContent.replace(/^\d+/, i + 1);
+  [...box.querySelectorAll(".dots i")].forEach((d, j, all) => d.classList.toggle("on", j === Math.min(i, all.length - 1)));
+  box.querySelector(".prev").disabled = i === 0;
+  box.querySelector(".next").disabled = i === n - 1;
+}, true);
+// notes are saved on change without re-rendering, so typing is never interrupted
+$("#cards").addEventListener("change", (e) => {
+  const field = e.target.dataset?.plan;
+  if (field) saveMark(e.target.closest(".plan").dataset.id, { [field]: e.target.value });
+});
+$("#table").addEventListener("click", (e) => { const tr = e.target.closest("tr[data-id]"); if (tr) jump(Number(tr.dataset.id)); });
+
+// ── scrape settings + status ─────────────────────────────────────────────────
+function officeRow(name = "", address = "") {
+  const div = document.createElement("div");
+  div.className = "office-row";
+  div.innerHTML = `<input placeholder="Name, e.g. My office" value="${esc(name)}" aria-label="Office name"><input placeholder="Address or lat,lon" value="${esc(address)}" aria-label="Office address"><button class="btn" aria-label="Remove office">✕</button>`;
+  div.querySelector("button").addEventListener("click", () => div.remove());
+  $("#offices").append(div);
+}
+let settingsFilled = false;
+function fillSettings() {
+  if (settingsFilled) return;
+  for (const id of ["#s-beds", "#s-baths"]) $(id).innerHTML = [1, 2, 3, 4, 5].map((n) => `<option value="${n}">${n}+</option>`).join("");
+  const f = S.data.filters || {};
+  $("#s-type").value = f.listing_type || "rent";
+  $("#s-beds").value = f.bedrooms?.length ? Math.min(...f.bedrooms) : 2;
+  $("#s-baths").value = f.bathrooms?.length ? Math.min(...f.bathrooms) : 2;
+  $("#s-min").value = f.min_price ?? "";
+  $("#s-max").value = f.max_price ?? (S.data.generated_at ? "" : 4500);
+  $("#s-arrive").value = S.data.arrive_by || "09:00";
+  for (const g of ["N", "H", "L"]) $("#s-" + g).checked = (f.property_type_groups || ["N", "H"]).includes(g);
+  const offices = Object.entries(S.data.offices || { "Raffles Place": "1.2840,103.8514", "one-north": "1.2995,103.7872" });
+  $("#offices").innerHTML = "";
+  offices.forEach(([n, a]) => officeRow(n, a));
+  settingsFilled = true;
+}
+function settingsParams(skipScrape) {
+  return {
+    listing_type: $("#s-type").value, groups: ["N", "H", "L"].filter((g) => $("#s-" + g).checked),
+    min_beds: $("#s-beds").value, min_baths: $("#s-baths").value, min_price: $("#s-min").value, max_price: $("#s-max").value,
+    arrive_by: $("#s-arrive").value || "09:00", skip_scrape: skipScrape,
+    offices: $$("#offices .office-row").map((d) => ({ name: d.children[0].value, address: d.children[1].value })),
+  };
+}
+function alertError(err) { const p = $("#settings-error"); p.textContent = err.message || String(err); p.hidden = false; $("#settings").hidden = false; }
+async function run(skipScrape) {
+  $("#settings-error").hidden = true;
+  try { await api("/api/run", settingsParams(skipScrape)); settingsFilled = false; pollStatus(); } catch (err) { alertError(err); }
+}
+$("#btn-settings").addEventListener("click", () => ($("#settings").hidden = !$("#settings").hidden));
+$("#btn-refresh").addEventListener("click", async () => { $("#btn-refresh").hidden = true; await loadData(); });
+$("#btn-add-office").addEventListener("click", () => officeRow());
+$("#btn-run").addEventListener("click", () => run(false));
+$("#btn-scrape").addEventListener("click", () => run(false));
+$("#btn-recalc").addEventListener("click", () => run(true));
+$("#btn-stop").addEventListener("click", () => api("/api/stop", {}).catch(alertError));
+$("#s-auto").addEventListener("change", () => api("/api/settings", { auto_hours: Number($("#s-auto").value) }).catch(alertError));
+$("#s-daily").addEventListener("change", () => api("/api/settings", { daily_at: $("#s-daily").value }).catch(alertError));
+
+const PHASES = { pages: "Scraping listing pages", details: "Reading listing details", condos: "Reading condo details", geocode: "Locating addresses", route: "Calculating exact routes" };
+let pollTimer;
+async function pollStatus() {
+  clearTimeout(pollTimer);
+  try {
+    const s = (S.status = await api("/api/status"));
+    $("#s-auto").value = String(s.auto_hours || 0);
+    if (document.activeElement !== $("#s-daily")) $("#s-daily").value = s.daily_at || "";
+    const box = $("#status"), p = s.progress, failed = !s.running && s.returncode != null && s.returncode !== 0;
+    box.classList.toggle("show", s.running || failed);
+    $("#btn-scrape").disabled = s.running;
+    $("#btn-stop").hidden = !s.running;
+    if (s.running) {
+      $("#status-title").textContent = p ? `${PHASES[p.phase] || p.phase}: ${p.done} of ${p.total}` : "Starting browser and clearing Cloudflare…";
+      $("#status-bar").style.width = p ? `${Math.round((p.done / p.total) * 100)}%` : "3%";
+    } else if (failed) {
+      $("#status-title").innerHTML = '<span class="err">Last run failed — showing the previous data. See log.</span>';
+    }
+    $("#status-log").textContent = s.log.join("\n");
+    if (!S.loaded || s.data_mtime !== S.dataMtime) {
+      // Redrawing the list resets photo positions, open sections and half-typed notes, so once
+      // someone is reading (scrolled down or typing) new data waits behind a button instead.
+      const busy = S.loaded && (scrollY > 300 || document.activeElement?.closest?.(".plan, #settings"));
+      S.dataMtime = s.data_mtime;
+      if (busy) $("#btn-refresh").hidden = false;
+      else { S.loaded = true; await loadData(); }
+    }
+    pollTimer = setTimeout(pollStatus, s.running ? 3000 : 20000);
+  } catch (err) {
+    $("#updated").textContent = "Dashboard server unreachable — retrying…";
+    pollTimer = setTimeout(pollStatus, 5000);
+  }
+}
+if (innerWidth < 600) $("#fpanel").open = false;  // phones: listings first
+pollStatus();
+</script>
+</body>
+</html>

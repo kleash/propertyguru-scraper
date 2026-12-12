@@ -4,6 +4,7 @@ All search filters are at the top of this file. Edit them, then re-run.
 """
 
 BASE_URL = "https://www.propertyguru.com.sg/property-for-sale"
+RENT_URL = "https://www.propertyguru.com.sg/property-for-rent"
 
 # Predefined property-type code groups for convenience
 HDB_CODES: list[str] = [
@@ -23,8 +24,9 @@ _ZONE_IDS = [
 ]
 _SUB_ZONE_IDS = [41007, 41015, 41031, 41072, 41162, 41188, 41196]
 
-LISTINGS_PER_PAGE = 25
-DELAY_SECONDS     = 5
+LISTINGS_PER_PAGE = 25   # fallback only; the site's own totalPages is used when present
+DELAY_SECONDS     = 1    # per-request delay; pages are fetched CONCURRENCY at a time
+CONCURRENCY       = 4    # browser tabs sharing one Cloudflare-cleared session
 MAX_RETRIES       = 3
 RETRY_BACKOFF     = 5
 
@@ -62,6 +64,17 @@ MAX_BUILD_YEAR: int | None = None
 # Tenure codes (list, or None = any): "FH", "L99", "L999"
 TENURE: list[str] | None = None
 
+# False = only the zones in _ZONE_IDS (original behaviour); True = all of Singapore
+ISLAND_WIDE: bool = False
+
+# ── Commute (public transport) ────────────────────────────────────────────────
+# name -> address (geocoded) or "lat,lon". Empty dict = skip commute times.
+OFFICES: dict[str, str] = {
+    "Raffles Place": "1.2840,103.8514",
+    "one-north": "1.2995,103.7872",
+}
+ARRIVE_BY: str = "09:00"  # be at the office by (Singapore time, next weekday)
+
 # ─────────────────────────────────────────────────────────────────────────────
 
 
@@ -78,7 +91,11 @@ def build_query(
     min_build_year: int | None = MIN_BUILD_YEAR,
     max_build_year: int | None = MAX_BUILD_YEAR,
     tenure: list[str] | None = TENURE,
+    island_wide: bool = ISLAND_WIDE,
 ) -> str:
+    # HDB codes only make sense for group H and vice versa (lets one run cover both)
+    property_type_codes = [c for c in property_type_codes
+                           if (c in HDB_CODES) == (property_type_group == "H")]
     parts = [
         f"listingType={listing_type}",
         f"propertyTypeGroup={property_type_group}",
@@ -115,16 +132,18 @@ def build_query(
         for t in tenure:
             parts.append(f"tenure={t}")
 
-    for z in _ZONE_IDS:
-        parts.append(f"zoneIds={z}")
-    for s in _SUB_ZONE_IDS:
-        parts.append(f"subZoneIds={s}")
+    if not island_wide:
+        for z in _ZONE_IDS:
+            parts.append(f"zoneIds={z}")
+        for s in _SUB_ZONE_IDS:
+            parts.append(f"subZoneIds={s}")
 
     return "&".join(parts)
 
 
 def build_url(page: int, **filter_overrides) -> str:
-    return f"{BASE_URL}?page={page}&{build_query(**filter_overrides)}"
+    lt = filter_overrides.get("listing_type", LISTING_TYPE)
+    return f"{RENT_URL if lt == 'rent' else BASE_URL}?page={page}&{build_query(**filter_overrides)}"
 
 
 def run_tag(**filter_overrides) -> str:
@@ -138,7 +157,12 @@ def run_tag(**filter_overrides) -> str:
     yr_hi= filter_overrides.get("max_build_year", MAX_BUILD_YEAR)
     tn   = filter_overrides.get("tenure", TENURE)
 
-    parts = [pt]
+    groups = filter_overrides.get("property_type_groups") or []
+    parts = [p for p in (pt, "".join(groups) if len(groups) > 1 else "") if p] or ["all"]
+    if filter_overrides.get("listing_type", LISTING_TYPE) == "rent":
+        parts.insert(0, "rent")
+    if filter_overrides.get("island_wide", ISLAND_WIDE):
+        parts.append("sg")
     parts.append(f"price{lo or 0}-{hi or 'any'}")
     if bed:
         parts.append(f"bed{'_'.join(map(str, bed))}")
