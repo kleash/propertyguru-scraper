@@ -19,7 +19,7 @@ A specialized Python scraper designed to extract condominium listing data from P
 *   **Scraping:** [Scrapling](https://github.com/scrapling/scrapling) (High-performance, stealth-focused fetcher)
 *   **Data Export:** `openpyxl`
 *   **Testing:** `pytest`, `pytest-mock`
-*   **Dependencies:** Managed via `requirements.txt` (Python) and `package.json` (Puppeteer-related experimental dependencies).
+*   **Dependencies:** Managed via `requirements.txt`.
 
 ## Project Structure
 
